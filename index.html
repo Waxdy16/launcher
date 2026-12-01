@@ -1,0 +1,4055 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy"
+content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.modrinth.com https://cdn-raw.modrinth.com https://mc-heads.net https://textures.minecraft.net; connect-src 'self' https://textures.minecraft.net;">
+<title>Launcher</title>
+
+<style>
+:root {
+  --bg: #16181c;
+  --surface: #1f2227;
+  --raised: #2a2d34;
+  --border: #353941;
+  --text: #f1f3f5;
+  --muted: #9aa0aa;
+  --accent: #ff7a1a;
+  --on-accent: #1b1206;
+  --accent-soft: rgba(255,122,26,.14);
+  --ok: #22c55e;
+  --danger: #ff5d5d;
+}
+
+[data-theme="light"] {
+  --bg: #ebecee;
+  --surface: #ffffff;
+  --raised: #f3f4f6;
+  --border: #dcdee3;
+  --text: #1a1c20;
+  --muted: #626874;
+  --ok: #16803d;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+::-webkit-scrollbar { width: 14px; height: 14px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 99px;
+  border: 4px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+  border: 4px solid transparent;
+  background-clip: padding-box;
+}
+
+body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, "Segoe UI", sans-serif;
+  transition: background .25s, color .25s;
+}
+
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+button:disabled {
+  opacity: .5;
+  cursor: default;
+  transform: none !important;
+}
+
+svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+aside {
+  width: 76px;
+  flex: none;
+  padding: 14px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+.logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  margin-bottom: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+}
+
+.nav {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  transition: background .15s, color .15s, transform .15s;
+}
+
+.nav:hover {
+  background: var(--raised);
+  color: var(--text);
+  transform: scale(1.06);
+}
+
+.nav:active { transform: scale(.94); }
+.nav.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.spacer { flex: 1; }
+
+.content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+header {
+  height: 64px;
+  flex: none;
+  padding: 0 24px 0 28px;
+  display: flex;
+  align-items: center;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  font-size: 16px;
+  font-weight: 600;
+  position: relative;
+  z-index: 20;
+}
+
+main {
+  flex: 1;
+  overflow: auto;
+  padding: 28px;
+}
+
+.page { display: none; }
+.page.show {
+  display: block;
+  animation: enter .25s cubic-bezier(.2,.8,.2,1);
+}
+
+@keyframes enter {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pulse {
+  50% { opacity: .35; }
+}
+
+h1, h2, h3, p { margin-top: 0; }
+h2 { font-size: 23px; margin-bottom: 6px; }
+
+.sub {
+  color: var(--muted);
+  font-size: 14px;
+  margin-bottom: 20px;
+}
+
+.muted { color: var(--muted); }
+.small-text { font-size: 12px; color: var(--muted); }
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.heading .sub { margin-bottom: 0; }
+
+/* BUTTONS */
+
+.btn {
+  padding: 11px 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform .15s, filter .15s;
+}
+
+.btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.btn:active { transform: scale(.96); }
+.btn svg { width: 18px; height: 18px; }
+
+.small {
+  padding: 9px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13px;
+  transition: background .15s, color .15s, transform .15s;
+}
+
+.small:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.small:active { transform: scale(.96); }
+
+.small.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+
+.small.ok {
+  color: var(--ok);
+  border-color: rgba(34,197,94,.5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.small.ok:disabled { opacity: 1; }
+.small.ok svg { width: 15px; height: 15px; }
+
+.icon-btn {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--raised);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  transition: color .15s, border-color .15s, transform .2s;
+}
+
+.icon-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.icon-btn:active { transform: scale(.94); }
+
+.icon-btn.danger:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.icon-btn svg { width: 19px; height: 19px; }
+
+/* ACCOUNTS */
+
+.account-area {
+  margin-left: auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.account-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px 5px 5px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  transition: border-color .2s;
+}
+
+.account-chip:hover { border-color: var(--accent); }
+
+.account-chip img {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  image-rendering: pixelated;
+}
+
+.account-chip span { font-size: 14px; font-weight: 600; }
+
+.account-chip svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transition: transform .25s;
+}
+
+.account-area:hover .account-chip svg,
+.account-area.open .account-chip svg {
+  transform: rotate(180deg);
+}
+
+.account-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: 270px;
+  padding-top: 10px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-10px) scale(.97);
+  transform-origin: top right;
+  transition: opacity .2s, transform .25s, visibility .2s;
+}
+
+.account-area:hover .account-dropdown,
+.account-area:focus-within .account-dropdown,
+.account-area.open .account-dropdown {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
+
+.dropdown-inner {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  padding: 9px;
+  box-shadow: 0 12px 35px rgba(0,0,0,.24);
+}
+
+.dropdown-title {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  padding: 8px 10px;
+}
+
+.account-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px;
+  border-radius: 10px;
+  text-align: left;
+}
+
+.account-item:hover { background: var(--raised); }
+
+.account-item.selected {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.account-item img {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  image-rendering: pixelated;
+}
+
+.account-item svg { width: 19px; height: 19px; }
+.account-item .check { margin-left: auto; }
+
+.dropdown-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 7px 3px;
+}
+
+/* LIBRARY */
+
+.pack-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill,minmax(225px,1fr));
+  gap: 16px;
+}
+
+.pack-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  padding: 17px;
+  min-width: 0;
+  transition: transform .2s, border-color .2s;
+  animation: enter .25s;
+}
+
+.pack-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--accent);
+}
+
+.pack-top {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  cursor: pointer;
+}
+
+.pack-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+}
+
+.pack-icon svg { width: 29px; height: 29px; }
+
+.pack-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pack-info { flex: 1; min-width: 0; }
+
+.pack-name {
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pack-version {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 5px;
+}
+
+.pack-hours {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 18px 0;
+}
+
+.pack-hours svg { width: 15px; height: 15px; }
+
+.pack-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pack-actions .btn { flex: 1; min-width: 0; }
+
+.create-card {
+  min-height: 187px;
+  border: 2px dashed var(--border);
+  border-radius: 17px;
+  background: transparent;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  transition: color .2s, border-color .2s, background .2s;
+}
+
+.create-card:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.create-card svg { width: 32px; height: 32px; }
+
+/* INSTANCE */
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  padding: 0;
+  margin-bottom: 18px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.back:hover { color: var(--accent); }
+.back svg { width: 17px; height: 17px; }
+
+.inst-head {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}
+
+.inst-head .pack-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 17px;
+}
+
+#instance-icon {
+  position: relative;
+  cursor: pointer;
+}
+
+.icon-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0,0,0,.6);
+  color: white;
+  opacity: 0;
+  transition: opacity .2s;
+}
+
+#instance-icon:hover .icon-overlay,
+#instance-icon:focus-visible .icon-overlay {
+  opacity: 1;
+}
+
+.icon-overlay svg { width: 24px; height: 24px; }
+
+.inst-name {
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 5px;
+  overflow-wrap: anywhere;
+}
+
+.inst-meta {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.inst-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+
+.inst-actions .btn { min-width: 110px; }
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0 14px;
+}
+
+.tab {
+  padding: 9px 17px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tab:hover { color: var(--text); }
+
+.tab.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.input, select {
+  padding: 11px 14px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  outline: none;
+  font-size: 14px;
+  min-width: 0;
+}
+
+.input:focus, select:focus { border-color: var(--accent); }
+.toolbar .input { flex: 1; min-width: 150px; }
+
+.count {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 12px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.content-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 15px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  animation: enter .2s;
+  transition: border-color .2s;
+}
+
+.content-row:hover { border-color: var(--muted); }
+
+.content-row.installed {
+  border-color: var(--ok);
+  background:
+    linear-gradient(
+      90deg,
+      rgba(34,197,94,.17) 0%,
+      rgba(34,197,94,.09) 24%,
+      transparent 60%
+    ),
+    var(--surface);
+}
+
+.content-row .item-icon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--raised);
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  overflow: hidden;
+  transition: opacity .25s;
+}
+
+.item-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.content-info {
+  flex: 1;
+  min-width: 0;
+  transition: opacity .25s ease;
+}
+
+.content-row.off .content-info,
+.content-row.off .item-icon {
+  opacity: .45;
+}
+
+.item-name {
+  font-weight: 700;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.item-desc {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tag {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.downloads {
+  font-size: 12px;
+  color: var(--muted);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.downloads svg { width: 16px; height: 16px; }
+
+/* ANIMATED SWITCH */
+
+.switch {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  flex: none;
+}
+
+.switch input {
+  opacity: 0;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.switch span {
+  position: absolute;
+  inset: 0;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  cursor: pointer;
+  pointer-events: none;
+  transition: background .25s, border-color .25s;
+}
+
+.switch span::before {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  top: 3px;
+  left: 3px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform .25s cubic-bezier(.2,.8,.2,1),
+              background .25s;
+}
+
+.switch input:checked + span {
+  background: #22c55e;
+  border-color: #22c55e;
+}
+
+.switch input:checked + span::before {
+  background: white;
+  transform: translateX(18px);
+}
+
+.switch input:focus-visible + span {
+  outline: 2px solid var(--accent);
+}
+
+/* PAGINATION */
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 24px;
+}
+
+.page-numbers {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.page-btn {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  transition: background .2s, color .2s, transform .15s;
+}
+
+.page-btn:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.page-btn:active { transform: scale(.92); }
+
+.page-btn.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.page-btn svg { width: 18px; height: 18px; }
+
+.page-arrow {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.page-dots {
+  color: var(--muted);
+  padding: 0 5px;
+}
+
+.empty {
+  padding: 45px 20px;
+  text-align: center;
+  color: var(--muted);
+  border: 1px dashed var(--border);
+  border-radius: 15px;
+}
+
+.empty svg {
+  width: 35px;
+  height: 35px;
+  margin-bottom: 12px;
+}
+
+.empty h3 { color: var(--text); margin-bottom: 8px; }
+.empty p { margin-bottom: 0; font-size: 13px; }
+
+/* MODALS */
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(0,0,0,.58);
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(3px);
+}
+
+.dialog {
+  width: 440px;
+  max-width: 92vw;
+  max-height: 90vh;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 25px;
+  box-shadow: 0 20px 70px rgba(0,0,0,.25);
+  animation: enter .25s;
+}
+
+.dialog h3 { font-size: 20px; margin-bottom: 20px; }
+.field { margin-bottom: 19px; }
+
+.field > label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 9px;
+}
+
+.field .input, .field select { width: 100%; }
+.field b { color: var(--accent); }
+
+.field input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.field .hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 7px;
+}
+
+.icon-picker {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.icon-picker .pack-icon {
+  width: 80px;
+  height: 80px;
+  border: 1px dashed var(--accent);
+  cursor: pointer;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 24px;
+}
+
+.form-error {
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* SETTINGS */
+
+.setting-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 15px;
+}
+
+.setting-card h3 { font-size: 16px; margin-bottom: 6px; }
+
+.setting-card p {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+.seg {
+  display: inline-flex;
+  padding: 4px;
+  gap: 4px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+}
+
+.seg button {
+  padding: 9px 19px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13px;
+  transition: background .2s, color .2s;
+}
+
+.seg button.on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* STATUS */
+
+.status {
+  padding: 13px 28px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.status.bad { color: var(--danger); }
+
+.bar {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--raised);
+  overflow: hidden;
+  margin-top: 9px;
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width .2s;
+}
+
+.btn.busy {
+  background: var(--raised);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  opacity: 1;
+}
+
+.btn.busy::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+
+.btn.live {
+  background: var(--raised);
+  color: var(--text);
+  border: 1px solid var(--ok);
+  opacity: 1;
+}
+
+.btn.live::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background: var(--ok);
+  border-radius: 50%;
+  animation: pulse 1.4s infinite;
+}
+
+.toast-container {
+  position: fixed;
+  bottom: 25px;
+  right: 25px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.toast {
+  max-width: 380px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 12px;
+  padding: 15px 18px;
+  font-size: 13px;
+  box-shadow: 0 8px 25px rgba(0,0,0,.2);
+  animation: enter .25s;
+  overflow-wrap: anywhere;
+}
+
+.toast.error { border-left-color: var(--danger); }
+.toast.success { border-left-color: var(--ok); }
+
+.pack-pin {color:var(--accent);flex:none;display:grid;place-items:center;} .pack-pin svg{width:19px;height:19px;} .pack-card.is-pinned{border-color:var(--accent);} .small.pin-active{color:var(--accent);border-color:var(--accent);background:var(--accent-soft);} .pin-active svg{width:16px;height:16px;vertical-align:middle;margin-right:8px;}
+/* Community & Polish */
+.community-about-version{display:flex;align-items:center;gap:8px;margin:12px 0;color:var(--muted);font-size:13px}
+.community-about-version strong,.community-version{color:var(--accent);font-weight:700}
+.community-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.community-dialog{width:540px}
+.community-dialog:focus{outline:none}
+.community-dialog .community-intro{color:var(--muted);line-height:1.55;margin-bottom:16px}
+.community-release{border:1px solid var(--border);background:var(--raised);border-radius:13px;padding:14px;margin:10px 0}
+.community-release h4{margin:0 0 8px;font-size:15px;line-height:1.4}
+.community-release ul{margin:0;padding-left:20px;font-size:13px;line-height:1.65;color:var(--text)}
+.community-heart{display:grid;place-items:center;width:54px;height:54px;border-radius:16px;color:var(--accent);background:var(--accent-soft);margin-bottom:16px}
+.community-heart svg{width:29px;height:29px}
+.community-note{color:var(--muted);font-size:12px;line-height:1.5}
+
+/* Content removal confirmation */
+.content-remove-dialog { width: 420px; }
+.content-remove-dialog h3 { margin: 14px 0 12px; }
+.content-remove-icon { display:grid; place-items:center; width:48px; height:48px; border-radius:14px; color:var(--danger); background:rgba(255,93,93,.12); }
+.content-remove-name { font-weight:700; overflow-wrap:anywhere; margin:0 0 10px; }
+.content-remove-description { color:var(--muted); line-height:1.55; margin:0; font-size:14px; }
+.content-remove-confirm { background:#b91c1c; color:#fff; }
+.content-remove-confirm:focus-visible, .content-remove-dialog .small:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+
+</style>
+</head>
+
+<body>
+
+<aside>
+  <div class="logo">⛏</div>
+
+  <button class="nav active"
+          id="nav-library"
+          data-title="library"
+          data-page="library"
+          data-icon="library"></button>
+
+  <button class="nav" id="nav-discover" data-title="discover" aria-label="Discover"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></button>
+
+  <button class="nav"
+          id="nav-create"
+          data-title="createPack"
+          data-icon="plusCircle"></button>
+
+  <div class="spacer"></div>
+
+  <button class="nav"
+          id="nav-settings"
+          data-title="settings"
+          data-page="settings"
+          data-icon="settings"></button>
+</aside>
+
+<div class="content">
+
+<header>
+  <span id="header-title">Library</span>
+
+  <div style="margin-left:auto;display:flex;gap:8px"><button class="small" id="feedback-btn" data-i18n="feedback"></button><button class="small" id="support-btn" data-i18n="support"></button></div>
+  <div class="account-area" id="account-area" style="margin-left:12px">
+
+    <button class="small primary"
+            id="login-btn">Sign in</button>
+
+    <button class="account-chip" id="account-chip" hidden>
+      <img id="account-head" alt="">
+      <span id="account-name"></span>
+      <span data-icon="down"></span>
+    </button>
+
+    <div class="account-dropdown" id="account-dropdown" hidden>
+      <div class="dropdown-inner">
+
+        <div class="dropdown-title"
+             data-i18n="accounts">Microsoft accounts</div>
+
+        <div id="account-list"></div>
+
+        <div class="dropdown-divider"></div>
+
+        <button class="account-item" id="add-account">
+          <span data-icon="plus"></span>
+          <span data-i18n="addAccount">Add account</span>
+        </button>
+
+        <button class="account-item" id="logout-btn">
+          <span data-icon="logout"></span>
+          <span data-i18n="logout">Sign out</span>
+        </button>
+
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- LIBRARY -->
+
+  <section class="page show" id="page-library">
+
+    <div class="heading">
+      <div>
+        <h2 data-i18n="myPacks">My modpacks</h2>
+        <p class="sub" data-i18n="libraryDesc"></p>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="small" id="library-import" data-i18n="mpImport"></button>
+      <button class="btn" id="create-btn">
+        <span data-icon="plus"></span>
+        <span data-i18n="createPack"></span>
+      </button></div>
+    </div>
+
+    <div class="pack-grid" id="pack-grid"></div>
+
+  </section>
+
+<section class="page" id="page-discover"><div class="heading"><div><h2 data-i18n="discover"></h2><p class="sub" data-i18n="mpDesc"></p></div><button class="small" id="mp-import" data-i18n="mpImport"></button></div><div class="toolbar"><input class="input" id="mp-query" data-placeholder="mpPlaceholder"><button class="btn" id="mp-search" data-i18n="mpSearch"></button></div><div class="toolbar"><select id="mp-sort"><option value="relevance" data-i18n="mpRelevance"></option><option value="downloads" data-i18n="mpDownloads"></option><option value="updated" data-i18n="mpUpdated"></option><option value="newest" data-i18n="mpNewest"></option></select><select id="mp-loader"><option value="" data-i18n="mpAllLoaders"></option><option value="fabric">Fabric</option><option value="forge">Forge</option><option value="quilt">Quilt</option></select><input class="input" id="mp-mc" data-placeholder="mpMc" style="flex:0 1 190px"></div><p class="count" id="mp-status"></p><p class="count" id="mp-count"></p><div class="list" id="mp-results"></div><div style="display:flex;justify-content:center;gap:10px;margin:20px"><button class="small" id="mp-prev" data-i18n="mpPrev"></button><button class="small" id="mp-next" data-i18n="mpNext"></button></div></section>
+  <!-- INSTANCE -->
+
+  <section class="page" id="page-instance">
+
+    <button class="back" id="back-btn">
+      <span data-icon="back"></span>
+      <span data-i18n="backLibrary"></span>
+    </button>
+
+    <div class="inst-head">
+
+      <button class="pack-icon"
+              id="instance-icon"
+              data-title="changeIcon"></button>
+
+      <div class="pack-info">
+        <div class="inst-name" id="instance-name"></div>
+        <div class="inst-meta" id="instance-meta"></div>
+        <div class="inst-meta" id="instance-hours"></div>
+      </div>
+
+      <div class="inst-actions">
+
+        <button class="icon-btn"
+                id="instance-folder"
+                data-title="openFolder"
+                data-icon="folder"></button>
+
+        <button class="icon-btn"
+                id="instance-settings"
+                data-title="packSettings"
+                data-icon="settings"></button>
+
+        <button class="btn" id="instance-play">Play</button>
+
+      </div>
+    </div>
+
+    <div class="tabs">
+
+      <button class="tab on"
+              data-type="mod"
+              id="mods-tab"
+              data-i18n="mods"></button>
+
+      <button class="tab"
+              data-type="resourcepack"
+              data-i18n="resourcepacks"></button>
+
+      <button class="tab"
+              data-type="shader"
+              data-i18n="shaders"></button>
+
+    </div>
+
+    <div class="toolbar">
+
+      <input class="input"
+             id="installed-search"
+             data-placeholder="searchInstalled">
+
+      <button class="small"
+              id="update-btn"
+              data-i18n="updateAll"></button>
+
+      <button class="btn"
+              id="browse-btn"
+              data-i18n="addContent"></button>
+
+    </div>
+
+    <div class="count" id="installed-count"></div>
+    <div class="list" id="installed-list"></div>
+
+  </section>
+
+  <!-- BROWSE -->
+
+  <section class="page" id="page-browse">
+
+    <button class="back" id="browse-back">
+      <span data-icon="back"></span>
+      <span data-i18n="backPack"></span>
+    </button>
+
+    <h2 id="browse-title"></h2>
+    <p class="sub" id="browse-sub"></p>
+
+    <div class="toolbar">
+
+      <input class="input"
+             id="browse-search"
+             data-placeholder="searchModrinth">
+
+      <label id="optimization-wrap"
+             style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)">
+
+        <input type="checkbox"
+               id="optimization"
+               style="accent-color:var(--accent)">
+
+        <span data-i18n="optimization"></span>
+
+      </label>
+
+    </div>
+
+    <div class="count" id="browse-count"></div>
+    <div class="list" id="browse-list"></div>
+
+    <div class="pager" id="pager" hidden>
+
+      <button class="page-btn page-arrow"
+              id="prev-page"
+              data-title="previousPage"
+              data-icon="left"></button>
+
+      <div class="page-numbers" id="page-numbers"></div>
+
+      <button class="page-btn page-arrow"
+              id="next-page"
+              data-title="nextPage"
+              data-icon="right"></button>
+
+    </div>
+
+  </section>
+
+  <!-- LAUNCHER SETTINGS -->
+
+  <section class="page" id="page-settings">
+
+    <h2 data-i18n="launcherSettings"></h2>
+    <p class="sub" data-i18n="settingsDesc"></p>
+
+    <div class="setting-card">
+
+      <h3 data-i18n="appearance"></h3>
+      <p data-i18n="appearanceDesc"></p>
+
+      <div class="seg">
+        <button id="theme-dark" data-i18n="dark"></button>
+        <button id="theme-light" data-i18n="light"></button>
+      </div>
+
+    </div>
+
+    <div class="setting-card">
+
+      <h3 data-i18n="language"></h3>
+      <p data-i18n="languageDesc"></p>
+
+      <div class="seg">
+        <button id="lang-en">English</button>
+        <button id="lang-cs">Čeština</button>
+      </div>
+
+    </div>
+
+    <div class="setting-card"><label><input type="checkbox" id="stop-warning" checked> <span data-i18n="warnStop"></span></label></div>
+    <div class="setting-card">
+      <h3 data-i18n="about"></h3>
+      <p data-i18n="aboutDesc"></p>
+      <div class="community-about-version"><span data-i18n="launcherVersion"></span> <strong id="launcher-version">1.5.0</strong></div>
+      <p class="small-text" data-i18n="unofficialLauncher"></p>
+      <div class="community-actions"><button class="small" id="changelog-btn" data-i18n="changelog"></button><button class="small" id="whats-new-btn" data-i18n="whatsNew"></button></div>
+    </div>
+
+  </section>
+
+</main>
+
+<div class="status" id="status" hidden>
+  <div id="status-text"></div>
+  <div class="bar" id="progress-bar">
+    <i id="progress-fill"></i>
+  </div>
+</div>
+
+</div>
+
+<!-- CREATE MODPACK -->
+
+<div class="modal" id="create-modal" hidden>
+  <div class="dialog">
+
+    <h3 data-i18n="createPack"></h3>
+
+    <form id="create-form">
+
+      <div class="icon-picker">
+
+        <button type="button"
+                class="pack-icon"
+                id="create-icon"></button>
+
+        <div>
+
+          <button type="button"
+                  class="small"
+                  id="choose-icon"
+                  data-i18n="chooseIcon"></button>
+
+          <div class="small-text" style="margin-top:8px">
+            PNG, JPG, WEBP · max. 2 MB
+          </div>
+
+        </div>
+
+      </div>
+
+      <div class="field">
+
+        <label for="pack-name"
+               data-i18n="packName"></label>
+
+        <input class="input"
+               id="pack-name"
+               data-placeholder="nameExample"
+               maxlength="80"
+               required>
+
+      </div>
+
+      <div class="field">
+
+        <label for="pack-version"
+               data-i18n="minecraftVersion"></label>
+
+        <select id="pack-version" required></select>
+
+      </div>
+
+      <div class="field">
+
+        <label for="pack-loader">Mod loader</label>
+
+        <select id="pack-loader">
+          <option value="vanilla">Vanilla</option>
+          <option value="fabric">Fabric</option>
+          <option value="forge">Forge</option>
+          <option value="neoforge">NeoForge</option>
+          <option value="quilt">Quilt</option>
+        </select>
+
+        <div class="hint" id="loader-hint"></div>
+
+      </div>
+
+      <div class="form-error" id="create-error"></div>
+
+      <div class="dialog-actions">
+
+        <button type="button"
+                class="small"
+                data-close="create-modal"
+                data-i18n="cancel"></button>
+
+        <button type="submit"
+                class="btn"
+                id="create-submit"
+                data-i18n="create"></button>
+
+      </div>
+
+    </form>
+
+  </div>
+</div>
+
+<!-- MODPACK SETTINGS -->
+
+<div class="modal" id="settings-modal" hidden>
+  <div class="dialog">
+
+    <h3 data-i18n="packSettings"></h3>
+
+    <form id="settings-form">
+
+      <div class="icon-picker">
+
+        <button type="button"
+                class="pack-icon"
+                id="edit-icon"></button>
+
+        <div>
+
+          <button type="button"
+                  class="small"
+                  id="edit-choose-icon"
+                  data-i18n="changeIcon"></button>
+
+          <button type="button"
+                  class="small"
+                  id="reset-icon"
+                  data-i18n="reset"></button>
+
+        </div>
+
+      </div>
+
+      <div class="field">
+
+        <label for="edit-name"
+               data-i18n="packName"></label>
+
+        <input class="input"
+               id="edit-name"
+               maxlength="80"
+               required>
+
+      </div>
+
+      <div class="field">
+
+        <label>
+          <span data-i18n="allocatedRam"></span>
+          <b id="ram-value">4 GB</b>
+        </label>
+
+        <input type="range"
+               id="ram-slider"
+               min="1"
+               max="16"
+               value="4">
+
+        <div class="hint" id="ram-hint"></div>
+
+      </div>
+
+      <div class="form-error" id="settings-error"></div>
+      <div style="border-top:1px solid var(--border);padding:14px 0">
+        <button type="button" class="small" id="delete-pack" style="color:var(--danger);border-color:var(--danger)" data-i18n="deletePack"></button>
+      </div>
+
+      <div class="dialog-actions">
+
+        <button type="button"
+                class="small"
+                data-close="settings-modal"
+                data-i18n="cancel"></button>
+
+        <button type="submit"
+                class="btn"
+                id="settings-submit"
+                data-i18n="save"></button>
+
+      </div>
+
+    </form>
+
+  </div>
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+
+<div id="mp-progress" hidden style="position:fixed;bottom:18px;left:92px;right:18px;z-index:100;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;box-shadow:0 4px 20px #0003"><div id="mp-progress-text" style="overflow-wrap:anywhere;margin-bottom:8px;font-size:13px"></div><progress id="mp-bar" style="width:100%;accent-color:var(--accent)"></progress></div>
+<script src="./node_modules/skinview3d/bundles/skinview3d.bundle.js"></script>
+<script src="./appearance.js"></script>
+<script>
+(() => {
+'use strict';
+
+const $ = id => document.getElementById(id);
+const bridge = window.api;
+
+// ========================================
+// ICONS
+// ========================================
+
+function svg(body) {
+  return `<svg viewBox="0 0 24 24">${body}</svg>`;
+}
+
+const ICONS = {
+
+  library: svg(`
+    <rect x="3" y="3" width="7" height="7" rx="1"/>
+    <rect x="14" y="3" width="7" height="7" rx="1"/>
+    <rect x="3" y="14" width="7" height="7" rx="1"/>
+    <rect x="14" y="14" width="7" height="7" rx="1"/>
+  `),
+
+  box: svg(`
+    <path d="m12 3 9 5-9 5-9-5z"/>
+    <path d="M3 8v9l9 5 9-5V8M12 13v9"/>
+  `),
+
+  plus: svg(`
+    <path d="M12 5v14M5 12h14"/>
+  `),
+
+  plusCircle: svg(`
+    <circle cx="12" cy="12" r="9"/>
+    <path d="M12 8v8M8 12h8"/>
+  `),
+
+  clock: svg(`
+    <circle cx="12" cy="12" r="9"/>
+    <path d="M12 7v5l3 2"/>
+  `),
+
+  settings: svg(`
+    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18
+    a2 2 0 0 1-1 1.73l-.43.25
+    a2 2 0 0 1-2 0l-.15-.08
+    a2 2 0 0 0-2.73.73l-.22.38
+    a2 2 0 0 0 .73 2.73l.15.09
+    a2 2 0 0 1 1 1.72v.5
+    a2 2 0 0 1-1 1.74l-.15.09
+    a2 2 0 0 0-.73 2.73l.22.38
+    a2 2 0 0 0 2.73.73l.15-.08
+    a2 2 0 0 1 2 0l.43.25
+    a2 2 0 0 1 1 1.73V20
+    a2 2 0 0 0 2 2h.44
+    a2 2 0 0 0 2-2v-.18
+    a2 2 0 0 1 1-1.73l.43-.25
+    a2 2 0 0 1 2 0l.15.08
+    a2 2 0 0 0 2.73-.73l.22-.38
+    a2 2 0 0 0-.73-2.73l-.15-.09
+    a2 2 0 0 1-1-1.74v-.5
+    a2 2 0 0 1 1-1.74l.15-.09
+    a2 2 0 0 0 .73-2.73l-.22-.38
+    a2 2 0 0 0-2.73-.73l-.15.08
+    a2 2 0 0 1-2 0l-.43-.25
+    a2 2 0 0 1-1-1.73V4
+    a2 2 0 0 0-2-2z"/>
+    <circle cx="12" cy="12" r="3"/>
+  `),
+
+  trash: svg(`
+    <path d="M3 6h18M8 6V3h8v3
+    M5 6l1 15h12l1-15
+    M10 10v7M14 10v7"/>
+  `),
+
+  check: svg(`<path d="m5 12 4 4L19 6"/>`),
+
+  left: svg(`<path d="m15 18-6-6 6-6"/>`),
+
+  right: svg(`<path d="m9 18 6-6-6-6"/>`),
+
+  down: svg(`<path d="m6 9 6 6 6-6"/>`),
+
+  back: svg(`<path d="m12 19-7-7 7-7M5 12h14"/>`),
+
+  download: svg(`
+    <path d="M12 3v12"/>
+    <path d="m7 10 5 5 5-5"/>
+    <path d="M4 16v4h16v-4"/>
+  `),
+
+  folder: svg(`
+    <path d="M3 7V5h7l2 2h9v13H3z"/>
+  `),
+
+  pencil: svg(`
+    <path d="m16 3 5 5-12 12-6 1 1-6z"/>
+    <path d="m13 6 5 5"/>
+  `),
+
+  logout: svg(`
+    <path d="M10 17l5-5-5-5M15 12H3
+    M14 3h6v18h-6"/>
+  `)
+
+};
+
+document.querySelectorAll('[data-icon]').forEach(el => {
+  el.innerHTML = ICONS[el.dataset.icon] || '';
+});
+
+// ========================================
+// TRANSLATIONS
+// ========================================
+
+const translations = {
+
+  en: {
+    library: 'Library',
+    settings: 'Settings',
+    instance: 'Modpack',
+    browse: 'Discover content',
+    myPacks: 'My modpacks',
+    libraryDesc: 'Create and manage your Minecraft instances.',
+    createPack: 'Create modpack',
+    play: 'Play',
+    played: 'played',
+    signIn: 'Sign in',
+    signingIn: 'Signing in...',
+    loadingAccount: 'Loading account...',
+    accounts: 'Microsoft accounts',
+    addAccount: 'Add account',
+    logout: 'Sign out',
+    loggedIn: 'Account signed in.',
+    switched: 'Account switched.',
+    loggedOut: 'Account signed out.',
+    loginFailed: 'Sign in failed.',
+    backLibrary: 'Back to library',
+    backPack: 'Back to modpack',
+    openFolder: 'Open folder',
+    packSettings: 'Modpack settings',
+    mods: 'Mods',
+    resourcepacks: 'Resource packs',
+    shaders: 'Shaders',
+    searchInstalled: 'Search installed content...',
+    searchModrinth: 'Search on Modrinth...',
+    updateAll: 'Update all',
+    updating: 'Updating...',
+    addContent: '+ Add content',
+    optimization: 'Optimization mods',
+    launcherSettings: 'Launcher settings',
+    settingsDesc: 'Customize your launcher.',
+    appearance: 'Appearance',
+    appearanceDesc: 'Choose your preferred color theme.',
+    dark: 'Dark',
+    light: 'Light',
+    language: 'Language',
+    languageDesc: 'Choose your preferred launcher language.',
+    about: 'About',
+    aboutDesc: 'Custom Minecraft Java Edition launcher.',
+    chooseIcon: 'Choose image',
+    changeIcon: 'Change image',
+    iconChanged: 'Modpack image updated.',
+    packName: 'Modpack name',
+    nameExample: 'e.g. Survival SMP',
+    minecraftVersion: 'Minecraft version',
+    loadingVersions: 'Loading versions...',
+    noVersions: 'No versions found.',
+    vanillaHint: 'Vanilla Minecraft without a mod loader.',
+    fabricHint: 'Lightweight mod loader, ideal for optimization mods.',
+    forgeHint: 'Popular mod loader. Availability depends on the game version.',
+    neoforgeHint: 'NeoForge is installed automatically on first launch (Minecraft 1.20.1 or newer).',
+    quiltHint: 'Alternative mod loader. Not available for every version.',
+    cancel: 'Cancel',
+    create: 'Create',
+    creating: 'Creating...',
+    created: 'Modpack created.',
+    reset: 'Reset',
+    allocatedRam: 'Allocated memory',
+    totalRam: 'Total system memory',
+    save: 'Save',
+    saving: 'Saving...',
+    saved: 'Settings saved.',
+    settingsFailed: 'Could not load settings.',
+    saveFailed: 'Could not save settings.',
+    loadingContent: 'Loading content...',
+    loadingModrinth: 'Loading from Modrinth...',
+    items: 'items',
+    updates: 'updates',
+    update: 'Update',
+    noContent: 'No content yet',
+    noContentDesc: 'Add content directly from Modrinth.',
+    noMatches: 'No matches',
+    noMatchesDesc: 'Try a different search.',
+    toggle: 'Enable or disable',
+    remove: 'Remove',
+    removed: 'Content removed.',
+    removeFailed: 'Could not remove content.',
+    toggleFailed: 'Could not change content state.',
+    updateFailed: 'Update failed.',
+    updated: 'Updated',
+    errors: 'Errors',
+    results: 'results',
+    noResults: 'No results',
+    noResultsDesc: 'No compatible content found.',
+    install: 'Install',
+    installing: 'Installing...',
+    installed: 'Installed',
+    installFailed: 'Installation failed.',
+    installedSuccess: 'installed successfully.',
+    previousPage: 'Previous page',
+    nextPage: 'Next page',
+    preparing: 'Preparing Minecraft...',
+    downloading: 'Downloading',
+    files: 'files',
+    launching: 'Launching...',
+    running: 'Running',
+    gameRunning: 'Minecraft is running.',
+    gameCrashed: 'Minecraft closed unexpectedly.',
+    notLoggedIn: 'Sign in with a Microsoft account first.',
+    alreadyRunning: 'Minecraft is already running.',
+    launchFailed: 'Minecraft could not start.',
+    unknownPack: 'Modpack not found.',
+    unknownError: 'Unknown error',
+    folderFailed: 'Could not open folder.',
+    contentFailed: 'Could not load content.',
+    searchFailed: 'Search failed.'
+  },
+
+  cs: {
+    library: 'Knihovna',
+    settings: 'Nastavení',
+    instance: 'Modpack',
+    browse: 'Procházet obsah',
+    myPacks: 'Moje modpacky',
+    libraryDesc: 'Vytvářej a spravuj svoje Minecraft instance.',
+    createPack: 'Vytvořit modpack',
+    play: 'Hrát',
+    played: 'odehráno',
+    signIn: 'Přihlásit se',
+    signingIn: 'Přihlašování...',
+    loadingAccount: 'Načítání účtu...',
+    accounts: 'Microsoft účty',
+    addAccount: 'Přidat účet',
+    logout: 'Odhlásit účet',
+    loggedIn: 'Účet byl přihlášen.',
+    switched: 'Účet byl přepnut.',
+    loggedOut: 'Účet byl odhlášen.',
+    loginFailed: 'Přihlášení selhalo.',
+    backLibrary: 'Zpět do knihovny',
+    backPack: 'Zpět do modpacku',
+    openFolder: 'Otevřít složku',
+    packSettings: 'Nastavení modpacku',
+    mods: 'Mody',
+    resourcepacks: 'Resource packy',
+    shaders: 'Shadery',
+    searchInstalled: 'Hledat nainstalovaný obsah...',
+    searchModrinth: 'Hledat na Modrinthu...',
+    updateAll: 'Aktualizovat vše',
+    updating: 'Aktualizování...',
+    addContent: '+ Přidat obsah',
+    optimization: 'Optimalizační mody',
+    launcherSettings: 'Nastavení launcheru',
+    settingsDesc: 'Přizpůsob si svůj launcher.',
+    appearance: 'Vzhled',
+    appearanceDesc: 'Vyber si barevný režim.',
+    dark: 'Tmavý',
+    light: 'Světlý',
+    language: 'Jazyk',
+    languageDesc: 'Vyber si jazyk launcheru.',
+    about: 'O launcheru',
+    aboutDesc: 'Vlastní Minecraft Java Edition launcher.',
+    chooseIcon: 'Vybrat obrázek',
+    changeIcon: 'Změnit obrázek',
+    iconChanged: 'Obrázek modpacku byl změněn.',
+    packName: 'Název modpacku',
+    nameExample: 'Např. Survival SMP',
+    minecraftVersion: 'Verze Minecraftu',
+    loadingVersions: 'Načítání verzí...',
+    noVersions: 'Žádné verze nebyly nalezeny.',
+    vanillaHint: 'Čistý Minecraft bez mod loaderu.',
+    fabricHint: 'Lehký mod loader vhodný pro optimalizační mody.',
+    forgeHint: 'Populární mod loader. Dostupnost závisí na verzi.',
+    neoforgeHint: 'NeoForge se automaticky nainstaluje při prvním spuštění (Minecraft 1.20.1 a novější).',
+    quiltHint: 'Alternativní mod loader. Není dostupný pro všechny verze.',
+    cancel: 'Zrušit',
+    create: 'Vytvořit',
+    creating: 'Vytváření...',
+    created: 'Modpack byl vytvořen.',
+    reset: 'Resetovat',
+    allocatedRam: 'Přidělená RAM',
+    totalRam: 'Celková RAM počítače',
+    save: 'Uložit',
+    saving: 'Ukládání...',
+    saved: 'Nastavení bylo uloženo.',
+    settingsFailed: 'Nastavení nelze načíst.',
+    saveFailed: 'Uložení selhalo.',
+    loadingContent: 'Načítání obsahu...',
+    loadingModrinth: 'Načítání z Modrinthu...',
+    items: 'položek',
+    updates: 'aktualizací',
+    update: 'Aktualizace',
+    noContent: 'Zatím žádný obsah',
+    noContentDesc: 'Přidej obsah přímo z Modrinthu.',
+    noMatches: 'Nic nenalezeno',
+    noMatchesDesc: 'Zkus jiné vyhledávání.',
+    toggle: 'Zapnout nebo vypnout',
+    remove: 'Odstranit',
+    removed: 'Obsah byl odstraněn.',
+    removeFailed: 'Odstranění selhalo.',
+    toggleFailed: 'Změna stavu selhala.',
+    updateFailed: 'Aktualizace selhala.',
+    updated: 'Aktualizováno',
+    errors: 'Chyby',
+    results: 'výsledků',
+    noResults: 'Žádné výsledky',
+    noResultsDesc: 'Nebyl nalezen kompatibilní obsah.',
+    install: 'Instalovat',
+    installing: 'Instalování...',
+    installed: 'Nainstalováno',
+    installFailed: 'Instalace selhala.',
+    installedSuccess: 'byl úspěšně nainstalován.',
+    previousPage: 'Předchozí stránka',
+    nextPage: 'Další stránka',
+    preparing: 'Příprava Minecraftu...',
+    downloading: 'Stahování',
+    files: 'souborů',
+    launching: 'Spouštění...',
+    running: 'Spuštěno',
+    gameRunning: 'Minecraft je spuštěný.',
+    gameCrashed: 'Minecraft se neočekávaně ukončil.',
+    notLoggedIn: 'Nejdřív se přihlas Microsoft účtem.',
+    alreadyRunning: 'Minecraft už je spuštěný.',
+    launchFailed: 'Minecraft se nepodařilo spustit.',
+    unknownPack: 'Modpack nebyl nalezen.',
+    unknownError: 'Neznámá chyba',
+    folderFailed: 'Složku nelze otevřít.',
+    contentFailed: 'Obsah nelze načíst.',
+    searchFailed: 'Vyhledávání selhalo.'
+  }
+
+};
+
+let language =
+  localStorage.getItem('launcher-language') === 'cs'
+    ? 'cs'
+    : 'en';
+
+Object.assign(translations.cs, {deletePack:'Smazat modpack', deleteTitle:'Smazat modpack?', deleteDetail:'Modpack, světy, mody a nastavení budou přesunuty do koše.', closeGame:'Nejdříve ukonči Minecraft.', appearancePage:'Skiny a pláště'});
+Object.assign(translations.en, {deletePack:'Delete modpack', deleteTitle:'Delete modpack?', deleteDetail:'The modpack, worlds, mods and settings will be moved to the Recycle Bin.', closeGame:'Close Minecraft first.', appearancePage:'Skins & Capes'});
+Object.assign(translations.en,{support:'Support',feedback:'Feedback',pin:'Pin modpack',unpin:'Unpin modpack',duplicate:'Duplicate modpack',copyWorlds:'Include worlds',stop:'Stop',stopTitle:'Stop Minecraft?',stopDetail:'Force stopping Minecraft may lose unsaved progress or damage your world.',skipStop:'Do not show again',warnStop:'Warn before stopping Minecraft',comingSoon:'Project link is not configured yet.',copyName:'Name',stopping:'Stopping…'});
+Object.assign(translations.cs,{support:'Podpořit',feedback:'Zpětná vazba',pin:'Připnout modpack',unpin:'Odepnout modpack',duplicate:'Duplikovat modpack',copyWorlds:'Zahrnout světy',stop:'Zastavit',stopTitle:'Ukončit Minecraft?',stopDetail:'Násilné ukončení může způsobit ztrátu neuloženého postupu nebo poškození světa.',skipStop:'Příště nezobrazovat',warnStop:'Varovat před ukončením Minecraftu',comingSoon:'Odkaz projektu zatím není nastaven.',copyName:'Název',stopping:'Ukončování…'});
+Object.assign(translations.en,{"discover": "Discover", "mpDesc": "Find modpacks on Modrinth", "mpImport": "Import .mrpack", "mpExport": "Export .mrpack", "mpSearch": "Search", "mpPlaceholder": "Search modpacks…", "mpRelevance": "Relevance", "mpDownloads": "Most downloaded", "mpUpdated": "Recently updated", "mpNewest": "Newest", "mpAllLoaders": "All loaders", "mpMc": "Minecraft version (optional)", "mpPrev": "Previous", "mpNext": "Next", "mpVersions": "Versions", "mpEmpty": "No modpacks found", "mpResults": "results", "mpLoading": "Loading…", "mpChooseVersion": "Choose a modpack version.", "mpTrust": "Modpacks contain executable mods. Only install packs from authors you trust.", "mpInstall": "Install", "mpInstalled": "Modpack installed", "mpExported": "Modpack exported", "mpOmitted": "Some files were not exported", "mpOmittedDesc": "Files without verified download links were omitted. The exported modpack may need these files installed separately.", "mpExportInfo": "Exports enabled Modrinth content and resource files. Worlds, accounts, logs and launcher settings are excluded. Unrecognized mod archives are omitted.", "mpIncludeConfig": "Include configurations and scripts (check for private information before sharing)", "mpExporting": "Exporting modpack…", "mpDownloading": "Downloading modpack…", "mpInstalling": "Installing modpack…"});
+Object.assign(translations.cs,{"discover": "Objevovat", "mpDesc": "Vyhledávej modpacky na Modrinthu", "mpImport": "Importovat .mrpack", "mpExport": "Exportovat .mrpack", "mpSearch": "Vyhledat", "mpPlaceholder": "Vyhledat modpacky…", "mpRelevance": "Relevance", "mpDownloads": "Nejstahovanější", "mpUpdated": "Nedávno aktualizované", "mpNewest": "Nejnovější", "mpAllLoaders": "Všechny loadery", "mpMc": "Verze Minecraftu (nepovinné)", "mpPrev": "Předchozí", "mpNext": "Další", "mpVersions": "Verze", "mpEmpty": "Žádné modpacky nenalezeny", "mpResults": "výsledků", "mpLoading": "Načítání…", "mpChooseVersion": "Vyber verzi modpacku.", "mpTrust": "Modpacky obsahují spustitelné mody. Instaluj jen modpacky od autorů, kterým důvěřuješ.", "mpInstall": "Instalovat", "mpInstalled": "Modpack nainstalován", "mpExported": "Modpack exportován", "mpOmitted": "Některé soubory nebyly exportovány", "mpOmittedDesc": "Soubory bez ověřených odkazů byly vynechány. Do exportovaného modpacku je může být nutné doinstalovat ručně.", "mpExportInfo": "Exportuje aktivní obsah z Modrinthu a soubory resource packů. Světy, účty, logy a nastavení launcheru se neexportují. Nerozpoznané archivy modů se vynechají.", "mpIncludeConfig": "Zahrnout konfigurace a skripty (před sdílením zkontroluj soukromé údaje)", "mpExporting": "Export modpacku…", "mpDownloading": "Stahování modpacku…", "mpInstalling": "Instalace modpacku…"});
+Object.assign(translations.en, {removeModTitle:'Remove mod?', removeResourceTitle:'Remove resource pack?', removeShaderTitle:'Remove shader?', removeContentTitle:'Remove content?', removeContentDetail:'This file will be permanently removed from this modpack. You can reinstall it later.', removeContentConfirm:'Remove'});
+Object.assign(translations.cs, {removeModTitle:'Odstranit mod?', removeResourceTitle:'Odstranit resource pack?', removeShaderTitle:'Odstranit shader?', removeContentTitle:'Odstranit obsah?', removeContentDetail:'Soubor bude trvale odstraněn z tohoto modpacku. Později jej můžeš znovu nainstalovat.', removeContentConfirm:'Odstranit'});
+function t(key) {
+
+  return translations[language][key]
+    || translations.en[key]
+    || key;
+}
+
+const loaderNames = {
+  vanilla: 'Vanilla',
+  fabric: 'Fabric',
+  forge: 'Forge',
+  neoforge: 'NeoForge',
+  quilt: 'Quilt'
+};
+
+const typeKeys = {
+  mod: 'mods',
+  resourcepack: 'resourcepacks',
+  shader: 'shaders'
+};
+
+// ========================================
+// STATE
+// ========================================
+
+let packs = [];
+let profile = null;
+let accounts = [];
+
+let currentPackId = null;
+let currentType = 'mod';
+let currentPage = 'library';
+
+let installedItems = [];
+let availableVersions = [];
+let browseHits = [];
+
+let createIcon = null;
+let editIcon = null;
+
+let searchPage = 1;
+let searchTotal = 1;
+let searchResultCount = 0;
+let searchTimer = null;
+
+let installedRequest = 0;
+let browseRequest = 0;
+
+let activeGameId = null;
+let gameState = 'idle';
+let authBusy = false;
+let settingsPackId = null;
+let iconBusy = false;
+let updateBusy = false;
+
+const pendingToggles = new Set();
+const pendingInstalls = new Set();
+
+// ========================================
+// HELPERS
+// ========================================
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getPack(id = currentPackId) {
+  return packs.find(pack => pack.id === id);
+}
+
+function errorText(error) {
+  const message = String(
+    error?.message || error || t('unknownError')
+  );
+
+  const messages = {
+    'not-logged-in': 'notLoggedIn',
+    'already-running': 'alreadyRunning',
+    'launch-failed': 'launchFailed',
+    'unknown-modpack': 'unknownPack'
+  };
+
+  return messages[message]
+    ? t(messages[message])
+    : message;
+}
+
+function toast(message, type = '') {
+  const element = document.createElement('div');
+  element.className = 'toast ' + type;
+  element.textContent = message;
+
+  $('toast-container').appendChild(element);
+
+  setTimeout(() => element.remove(), 4500);
+}
+
+function formatTime(seconds) {
+  seconds = Math.max(0, Number(seconds) || 0);
+
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+
+  return hours > 0
+    ? `${hours} h ${minutes} min`
+    : `${minutes} min`;
+}
+
+function formatDownloads(number) {
+  return new Intl.NumberFormat('en', {
+    notation: 'compact',
+    maximumFractionDigits: 2
+  }).format(Number(number) || 0);
+}
+
+function safeImage(url) {
+  if (typeof url !== 'string') return '';
+
+  if (
+    /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(url)
+  ) {
+    return url;
+  }
+
+  try {
+    const parsed = new URL(url);
+
+    const allowed = [
+      'cdn.modrinth.com',
+      'cdn-raw.modrinth.com',
+      'mc-heads.net'
+    ];
+
+    if (
+      parsed.protocol === 'https:' &&
+      allowed.includes(parsed.hostname)
+    ) {
+      return parsed.href;
+    }
+
+  } catch {}
+
+  return '';
+}
+
+function iconHTML(url) {
+  const safe = safeImage(url);
+
+  return safe
+    ? `<img src="${escapeHtml(safe)}" alt="">`
+    : ICONS.box;
+}
+
+function headURL(id) {
+  return 'https://mc-heads.net/avatar/' +
+    encodeURIComponent(String(id)) + '/64';
+}
+
+function showModal(id) {
+  $(id).hidden = false;
+}
+
+function closeModal(id) {
+  $(id).hidden = true;
+}
+
+document.querySelectorAll('[data-close]').forEach(button => {
+  button.onclick = () => closeModal(button.dataset.close);
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    document.querySelectorAll('.modal').forEach(modal => {
+      modal.hidden = true;
+    });
+
+    $('account-area').classList.remove('open');
+  }
+});
+
+// ========================================
+// LANGUAGE
+// ========================================
+
+function applyLanguage() {
+  document.documentElement.lang = language;
+
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.textContent = t(el.dataset.i18n);
+  });
+
+  document.querySelectorAll('[data-title]').forEach(el => {
+    el.title = t(el.dataset.title);
+    el.setAttribute('aria-label', el.title);
+  });
+
+  document.querySelectorAll('[data-placeholder]').forEach(el => {
+    el.placeholder = t(el.dataset.placeholder);
+  });
+
+  $('lang-en').classList.toggle('on', language === 'en');
+  $('lang-cs').classList.toggle('on', language === 'cs');
+
+  $('header-title').textContent = t(currentPage === 'appearance' ? 'appearancePage' : currentPage);
+
+  if (!authBusy) {
+    $('login-btn').textContent = t('signIn');
+  }
+
+  renderPacks();
+  renderAccounts();
+
+  if (getPack()) {
+    renderInstanceHeader();
+    renderTabs();
+  }
+
+  if (currentPage === 'instance') {
+    renderInstalled();
+  }
+
+  if (currentPage === 'browse') {
+    $('browse-title').textContent = t(typeKeys[currentType]);
+    renderBrowse(browseHits);
+    renderPagination();
+    renderBrowseCount();
+  }
+
+  if (!$('create-modal').hidden) {
+    updateLoaderHint();
+  }
+
+  if (gameState === 'running') {
+    $('status-text').textContent = t('gameRunning');
+  }
+
+  updatePlayButtons();
+  document.dispatchEvent(new Event('launcher-language'));
+}
+
+function setLanguage(value) {
+  language = value === 'cs' ? 'cs' : 'en';
+
+  localStorage.setItem('launcher-language', language);
+
+  applyLanguage();
+}
+
+$('lang-en').onclick = () => setLanguage('en');
+$('lang-cs').onclick = () => setLanguage('cs');
+
+// ========================================
+// THEME
+// ========================================
+
+function setTheme(theme) {
+  theme = theme === 'light' ? 'light' : 'dark';
+
+  document.documentElement.dataset.theme = theme;
+
+  localStorage.setItem('launcher-theme', theme);
+
+  $('theme-dark').classList.toggle('on', theme === 'dark');
+  $('theme-light').classList.toggle('on', theme === 'light');
+}
+
+$('theme-dark').onclick = () => setTheme('dark');
+$('theme-light').onclick = () => setTheme('light');
+
+setTheme(localStorage.getItem('launcher-theme') || 'dark');
+
+// ========================================
+// NAVIGATION
+// ========================================
+
+function showPage(page) {
+  currentPage = page;
+
+  document.querySelectorAll('.page').forEach(element => {
+    element.classList.remove('show');
+  });
+
+  $('page-' + page).classList.add('show');
+
+  document.querySelectorAll('.nav').forEach(element => {
+    element.classList.remove('active');
+  });
+
+  $('header-title').textContent = t(page === 'appearance' ? 'appearancePage' : page);
+
+  if (page === 'discover') {
+    $('nav-discover').classList.add('active');
+  } else if (page === 'settings') {
+    $('nav-settings').classList.add('active');
+  } else {
+    $('nav-library').classList.add('active');
+  }
+
+  document.querySelector('main').scrollTop = 0;
+}
+
+document.querySelectorAll('[data-page]').forEach(button => {
+  button.onclick = async () => {
+    showPage(button.dataset.page);
+
+    if (button.dataset.page === 'library') {
+      await refreshPacks();
+    }
+  };
+});
+
+$('back-btn').onclick = async () => {
+  showPage('library');
+  await refreshPacks();
+};
+
+$('browse-back').onclick = async () => {
+  clearTimeout(searchTimer);
+  showPage('instance');
+  await loadInstalled();
+};
+
+// ========================================
+// ACCOUNTS
+// ========================================
+
+function renderAccounts() {
+  $('login-btn').hidden = !!profile;
+  $('account-chip').hidden = !profile;
+  $('account-dropdown').hidden = !profile;
+
+  if (profile) {
+    $('account-name').textContent = profile.name;
+    $('account-head').src = headURL(profile.id);
+  }
+
+  const list = $('account-list');
+  list.innerHTML = '';
+
+  for (const account of accounts) {
+    const button = document.createElement('button');
+    const selected = account.id === profile?.id;
+
+    button.className =
+      'account-item' + (selected ? ' selected' : '');
+
+    button.disabled = authBusy;
+
+    button.innerHTML = `
+      <img src="${escapeHtml(headURL(account.id))}" alt="">
+      <span>${escapeHtml(account.name)}</span>
+      ${selected
+        ? `<span class="check">${ICONS.check}</span>`
+        : ''}
+    `;
+
+    button.onclick = async () => {
+      if (!selected) {
+        await switchAccount(account.id);
+      }
+    };
+
+    list.appendChild(button);
+  }
+
+  $('login-btn').disabled = authBusy;
+  $('add-account').disabled = authBusy;
+  $('logout-btn').disabled = authBusy;
+}
+
+function applyAccountResult(result) {
+  if (!result?.ok) {
+    throw new Error(result?.error || t('loginFailed'));
+  }
+
+  profile = result.profile || null;
+  accounts = result.accounts || [];
+
+  renderAccounts();
+  if (profile) document.dispatchEvent(new Event("launcher-account-ready"));
+}
+
+async function login() {
+  if (authBusy) return;
+
+  authBusy = true;
+  $('login-btn').textContent = t('signingIn');
+  renderAccounts();
+
+  try {
+    const result = await bridge.login();
+
+    if (result?.cancelled) return;
+
+    applyAccountResult(result);
+    toast(t('loggedIn'), 'success');
+
+  } catch (error) {
+    toast(errorText(error), 'error');
+
+  } finally {
+    authBusy = false;
+    $('login-btn').textContent = t('signIn');
+    renderAccounts();
+  }
+}
+
+async function switchAccount(id) {
+  if (authBusy) return;
+
+  authBusy = true;
+  renderAccounts();
+
+  try {
+    applyAccountResult(await bridge.switchAccount(id));
+    toast(t('switched'), 'success');
+
+  } catch (error) {
+    toast(errorText(error), 'error');
+
+  } finally {
+    authBusy = false;
+    renderAccounts();
+  }
+}
+
+$('login-btn').onclick = login;
+$('add-account').onclick = login;
+
+$('account-chip').onclick = () => {
+  $('account-area').classList.toggle('open');
+};
+
+document.addEventListener('click', event => {
+  if (!$('account-area').contains(event.target)) {
+    $('account-area').classList.remove('open');
+  }
+});
+
+$('logout-btn').onclick = async () => {
+  if (authBusy) return;
+
+  authBusy = true;
+  renderAccounts();
+
+  try {
+    applyAccountResult(await bridge.logout());
+
+    if (!profile && accounts.length > 0) {
+      applyAccountResult(
+        await bridge.switchAccount(accounts[0].id)
+      );
+    }
+
+    toast(t('loggedOut'));
+
+  } catch (error) {
+    toast(errorText(error), 'error');
+
+  } finally {
+    authBusy = false;
+    renderAccounts();
+  }
+};
+
+async function restoreAccount() {
+  authBusy = true;
+  $('login-btn').textContent = t('loadingAccount');
+
+  renderAccounts();
+
+  try {
+    const result = await bridge.restore();
+
+    if (result?.ok) {
+      applyAccountResult(result);
+    }
+
+  } catch (error) {
+    console.error(error);
+
+  } finally {
+    authBusy = false;
+    $('login-btn').textContent = t('signIn');
+    renderAccounts();
+  }
+}
+
+// ========================================
+// LIBRARY
+// ========================================
+
+async function refreshPacks() {
+  try {
+    const result = await bridge.packs();
+
+    packs = Array.isArray(result) ? result : [];
+
+    renderPacks();
+
+    if (getPack()) {
+      renderInstanceHeader();
+    }
+
+  } catch (error) {
+    toast(errorText(error), 'error');
+  }
+}
+
+function renderPacks() {
+  const grid = $('pack-grid');
+  grid.innerHTML = '';
+
+  for (const pack of packs) {
+    const card = document.createElement('div');
+    card.className = 'pack-card' + (pack.pinned ? ' is-pinned' : '');
+
+    card.innerHTML = `
+      <div class="pack-top">
+
+        <div class="pack-icon">
+          ${iconHTML(pack.icon)}
+        </div>
+
+        <div class="pack-info">
+
+          <div class="pack-name"
+               title="${escapeHtml(pack.name)}">
+            ${escapeHtml(pack.name)}
+          </div>
+
+          <div class="pack-version">
+            ${escapeHtml(loaderNames[pack.loader] || pack.loader)}
+            · ${escapeHtml(pack.version)}
+          </div>
+
+        </div>
+        ${pack.pinned ? `<span class="pack-pin" title="${t('unpin')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3l5 5-4 2-3 5-5-5 5-3 2-4zM9 15l-6 6"/></svg></span>` : ''}
+      </div>
+
+      <div class="pack-hours">
+        ${ICONS.clock}
+        ${formatTime(pack.seconds)} ${t('played')}
+      </div>
+
+      <div class="pack-actions">
+
+        <button class="btn play-btn">
+          ${t('play')}
+        </button>
+
+        <button class="icon-btn edit-btn"
+                title="${t('packSettings')}">
+          ⋯
+        </button>
+
+      </div>
+    `;
+
+    card.querySelector('.pack-top').onclick = () => {
+      openPack(pack.id);
+    };
+
+    const playButton = card.querySelector('.play-btn');
+
+    playButton.dataset.pack = pack.id;
+
+    playButton.onclick = () => playPack(pack.id);
+
+    card.querySelector('.edit-btn').onclick = () => {
+      openPackMenu(pack);
+    };
+
+    grid.appendChild(card);
+  }
+
+  const create = document.createElement('button');
+
+  create.className = 'create-card';
+
+  create.innerHTML = `
+    ${ICONS.plus}
+    <strong>${t('createPack')}</strong>
+  `;
+
+  create.onclick = openCreate;
+
+  grid.appendChild(create);
+
+  updatePlayButtons();
+}
+
+// ========================================
+// CREATE MODPACK
+// ========================================
+
+async function openCreate() {
+  $('create-form').reset();
+  $('create-error').textContent = '';
+
+  createIcon = null;
+
+  $('create-icon').innerHTML = iconHTML(null);
+  $('pack-loader').value = 'fabric';
+
+  showModal('create-modal');
+
+  $('create-submit').disabled = true;
+
+  try {
+    if (!availableVersions.length) {
+      $('pack-version').innerHTML =
+        `<option value="">${t('loadingVersions')}</option>`;
+
+      availableVersions = await bridge.versions();
+    }
+
+    if (
+      !Array.isArray(availableVersions) ||
+      !availableVersions.length
+    ) {
+      availableVersions = [];
+      throw new Error(t('noVersions'));
+    }
+
+    $('pack-version').innerHTML =
+      availableVersions.map(version => `
+        <option value="${escapeHtml(version)}">
+          ${escapeHtml(version)}
+        </option>
+      `).join('');
+
+    updateLoaderHint();
+
+    $('pack-name').focus();
+
+  } catch (error) {
+    $('create-error').textContent = errorText(error);
+  }
+}
+
+$('create-btn').onclick = openCreate;
+$('nav-create').onclick = openCreate;
+
+async function pickCreateIcon() {
+  try {
+    const icon = await bridge.pickIcon();
+
+    if (icon) {
+      createIcon = icon;
+      $('create-icon').innerHTML = iconHTML(icon);
+    }
+
+  } catch (error) {
+    $('create-error').textContent = errorText(error);
+  }
+}
+
+$('create-icon').onclick = pickCreateIcon;
+$('choose-icon').onclick = pickCreateIcon;
+
+function updateLoaderHint() {
+  const loader = $('pack-loader').value;
+
+  $('loader-hint').textContent = t(loader + 'Hint');
+
+  $('create-submit').disabled =
+    !$('pack-version').value;
+}
+
+$('pack-loader').onchange = updateLoaderHint;
+$('pack-version').onchange = updateLoaderHint;
+
+$('create-form').onsubmit = async event => {
+  event.preventDefault();
+
+  $('create-error').textContent = '';
+
+  const data = {
+    name: $('pack-name').value.trim(),
+    version: $('pack-version').value,
+    loader: $('pack-loader').value,
+    icon: createIcon
+  };
+
+  if (!data.name || !data.version) return;
+
+  $('create-submit').disabled = true;
+  $('create-submit').textContent = t('creating');
+
+  try {
+    const pack = await bridge.createPack(data);
+
+    closeModal('create-modal');
+
+    await refreshPacks();
+    await openPack(pack.id);
+
+    toast(t('created'), 'success');
+
+  } catch (error) {
+    $('create-error').textContent = errorText(error);
+
+  } finally {
+    $('create-submit').textContent = t('create');
+    updateLoaderHint();
+  }
+};
+
+// ========================================
+// INSTANCE
+// ========================================
+
+async function openPack(id) {
+  const pack = getPack(id);
+
+  if (!pack) return;
+
+  currentPackId = id;
+
+  currentType =
+    pack.loader === 'vanilla'
+      ? 'resourcepack'
+      : 'mod';
+
+  installedItems = [];
+
+  $('installed-search').value = '';
+
+  renderInstanceHeader();
+  renderTabs();
+
+  showPage('instance');
+
+  await loadInstalled();
+}
+
+function renderInstanceHeader() {
+  const pack = getPack();
+
+  if (!pack) return;
+
+  $('instance-icon').innerHTML = `
+    ${iconHTML(pack.icon)}
+    <span class="icon-overlay">
+      ${ICONS.pencil}
+    </span>
+  `;
+
+  $('instance-name').textContent = pack.name;
+
+  $('instance-meta').textContent =
+    `${loaderNames[pack.loader] || pack.loader} · Minecraft ${pack.version}`;
+
+  $('instance-hours').textContent =
+    `${formatTime(pack.seconds)} ${t('played')}`;
+
+  $('instance-play').dataset.pack = pack.id;
+
+  updatePlayButtons();
+}
+
+function renderTabs() {
+  const pack = getPack();
+
+  $('mods-tab').hidden = pack?.loader === 'vanilla';
+
+  document.querySelectorAll('[data-type]').forEach(button => {
+    button.classList.toggle(
+      'on',
+      button.dataset.type === currentType
+    );
+  });
+}
+
+document.querySelectorAll('[data-type]').forEach(button => {
+  button.onclick = async () => {
+    currentType = button.dataset.type;
+
+    installedItems = [];
+
+    $('installed-search').value = '';
+
+    renderTabs();
+
+    await loadInstalled();
+  };
+});
+
+$('instance-play').onclick = () => {
+  playPack(currentPackId);
+};
+
+$('instance-settings').onclick = () => {
+  openPackSettings(currentPackId);
+};
+
+$('instance-folder').onclick = async () => {
+  try {
+    const result = await bridge.openFolder(currentPackId);
+
+    if (!result?.ok) {
+      throw new Error(result?.error || t('folderFailed'));
+    }
+
+  } catch (error) {
+    toast(errorText(error), 'error');
+  }
+};
+
+// ========================================
+// QUICK ICON EDITING
+// ========================================
+
+$('instance-icon').onclick = async () => {
+  if (iconBusy) return;
+
+  const pack = getPack();
+
+  if (!pack) return;
+
+  iconBusy = true;
+
+  try {
+    const icon = await bridge.pickIcon();
+
+    if (!icon) return;
+
+    await bridge.editPack(pack.id, {
+      name: pack.name,
+      icon
+    });
+
+    await refreshPacks();
+
+    toast(t('iconChanged'), 'success');
+
+  } catch (error) {
+    toast(errorText(error), 'error');
+
+  } finally {
+    iconBusy = false;
+  }
+};
+
+// ========================================
+// MODPACK SETTINGS
+// ========================================
+
+async function openPackSettings(id) {
+  const pack = getPack(id);
+
+  if (!pack) return;
+
+  settingsPackId = id;
+
+  $('settings-error').textContent = '';
+  $('settings-submit').disabled = true;
+  $('edit-name').value = pack.name;
+
+  editIcon = pack.icon || null;
+
+  $('edit-icon').innerHTML = iconHTML(editIcon);
+
+  showModal('settings-modal');
+
+  try {
+    const result = await bridge.settingsGet(id);
+
+    if (!result?.settings) {
+      throw new Error(t('settingsFailed'));
+    }
+
+    const settings = result.settings;
+
+    const maxRam = Math.max(
+      1,
+      Math.min(64, Math.floor(result.totalGb - 2))
+    );
+
+    $('ram-slider').max = maxRam;
+
+    $('ram-slider').value = Math.min(
+      settings.ram || 4,
+      maxRam
+    );
+
+    $('ram-hint').textContent =
+      `${t('totalRam')}: ${result.totalGb} GB`;
+
+    updateRamLabel();
+
+    $('settings-submit').disabled = false;
+
+  } catch (error) {
+    $('settings-error').textContent = errorText(error);
+  }
+}
+
+function updateRamLabel() {
+  $('ram-value').textContent =
+    $('ram-slider').value + ' GB';
+}
+
+$('ram-slider').oninput = updateRamLabel;
+
+async function pickEditIcon() {
+  try {
+    const icon = await bridge.pickIcon();
+
+    if (icon) {
+      editIcon = icon;
+      $('edit-icon').innerHTML = iconHTML(icon);
+    }
+
+  } catch (error) {
+    $('settings-error').textContent = errorText(error);
+  }
+}
+
+$('edit-icon').onclick = pickEditIcon;
+$('edit-choose-icon').onclick = pickEditIcon;
+
+$('reset-icon').onclick = () => {
+  editIcon = null;
+  $('edit-icon').innerHTML = iconHTML(null);
+};
+
+function confirmPackDeletion(id) {
+  return new Promise(resolve => {
+    const modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.style.zIndex = '9999';
+    modal.style.backdropFilter = 'blur(6px)';
+    modal.innerHTML = `<div class="dialog" role="alertdialog" aria-modal="true"><h3>${t('deleteTitle')}</h3><p id="delete-name"></p><p style="color:var(--muted);margin:16px 0">${t('deleteDetail')}</p><div class="dialog-actions"><button type="button" class="small" id="delete-cancel">${t('cancel')}</button><button type="button" class="small" style="background:#b91c1c;color:white" id="delete-confirm">${t('deletePack')}</button></div></div>`;
+    modal.querySelector('#delete-name').textContent = getPack(id)?.name || '';
+    document.body.append(modal);
+    function finish(value) { document.removeEventListener('keydown', escape, true); modal.remove(); resolve(value); }
+    function escape(e) { if(e.key==='Escape'){e.stopImmediatePropagation();finish(false);} }
+    document.addEventListener('keydown',escape,true);
+    modal.querySelector('#delete-cancel').onclick=()=>finish(false);
+    modal.querySelector('#delete-confirm').onclick=()=>finish(true);
+    modal.onclick=e=>{if(e.target===modal)finish(false);};
+    modal.querySelector('#delete-cancel').focus();
+  });
+}
+
+$('delete-pack').onclick = async () => {
+  const id = settingsPackId;
+  if (!id || activeGameId) { $('settings-error').textContent = t('closeGame'); return; }
+  if (!await confirmPackDeletion(id)) return;
+  const button = $('delete-pack');
+  button.disabled = true;
+  $('settings-submit').disabled = true;
+  try {
+    const result = await bridge.deletePack(id);
+    if (result.cancelled) return;
+    if (!result.ok) throw new Error(result.error);
+    closeModal('settings-modal');
+    if (currentPackId === id) currentPackId = null;
+    showPage('library');
+    await refreshPacks();
+  } catch(error) { $('settings-error').textContent = errorText(error); }
+  finally { button.disabled = false; $('settings-submit').disabled = false; }
+};
+
+$('settings-form').onsubmit = async event => {
+  event.preventDefault();
+
+  const id = settingsPackId;
+  const name = $('edit-name').value.trim();
+
+  if (!name) return;
+
+  $('settings-submit').disabled = true;
+  $('settings-submit').textContent = t('saving');
+  $('settings-error').textContent = '';
+
+  try {
+    await bridge.editPack(id, {
+      name,
+      icon: editIcon
+    });
+
+    const result = await bridge.settingsSet(id, {
+      ram: Number($('ram-slider').value),
+      fps: null
+    });
+
+    if (!result?.ok) {
+      throw new Error(result?.error || t('saveFailed'));
+    }
+
+    closeModal('settings-modal');
+
+    await refreshPacks();
+
+    toast(t('saved'), 'success');
+
+  } catch (error) {
+    $('settings-error').textContent = errorText(error);
+
+  } finally {
+    $('settings-submit').disabled = false;
+    $('settings-submit').textContent = t('save');
+  }
+};
+
+// ========================================
+// INSTALLED CONTENT
+// ========================================
+
+async function loadInstalled(silent = false) {
+  const id = currentPackId;
+  const type = currentType;
+  const request = ++installedRequest;
+
+  if (!silent) {
+    $('installed-list').innerHTML =
+      `<div class="empty">${t('loadingContent')}</div>`;
+
+    $('installed-count').textContent = '';
+  }
+
+  try {
+    const result = await bridge.contentList(id, type);
+
+    if (
+      request !== installedRequest ||
+      id !== currentPackId ||
+      type !== currentType
+    ) return;
+
+    if (!result?.ok) {
+      throw new Error(result?.error || t('contentFailed'));
+    }
+
+    installedItems = result.items || [];
+
+    renderInstalled();
+
+  } catch (error) {
+    if (request !== installedRequest) return;
+
+    if (silent) {
+      toast(errorText(error), 'error');
+      return;
+    }
+
+    $('installed-list').innerHTML = `
+      <div class="empty">
+        ${escapeHtml(errorText(error))}
+      </div>
+    `;
+  }
+}
+
+function renderInstalledCount(count) {
+  const updates = installedItems.filter(
+    item => item.update
+  ).length;
+
+  $('installed-count').textContent =
+    `${count} ${t('items')}` +
+    (updates ? ` · ${updates} ${t('updates')}` : '');
+
+  $('update-btn').disabled =
+    updates === 0 || updateBusy;
+
+  $('update-btn').textContent =
+    updateBusy ? t('updating') : t('updateAll');
+}
+
+function confirmContentRemoval(item, type) {
+  return new Promise(resolve => {
+    const modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.style.zIndex = '9999';
+    const panel = document.createElement('div');
+    panel.className = 'dialog content-remove-dialog';
+    panel.setAttribute('role', 'alertdialog');
+    panel.setAttribute('aria-modal', 'true');
+    panel.setAttribute('aria-labelledby', 'content-remove-title');
+    panel.setAttribute('aria-describedby', 'content-remove-description');
+    const icon = document.createElement('div');
+    icon.className = 'content-remove-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = ICONS.trash;
+    const heading = document.createElement('h3');
+    heading.id = 'content-remove-title';
+    heading.textContent = t(({mod:'removeModTitle', resourcepack:'removeResourceTitle', shader:'removeShaderTitle'})[type] || 'removeContentTitle');
+    const name = document.createElement('p');
+    name.className = 'content-remove-name';
+    name.textContent = item.name || item.file || '';
+    const description = document.createElement('p');
+    description.id = 'content-remove-description';
+    description.className = 'content-remove-description';
+    description.textContent = t('removeContentDetail');
+    const actions = document.createElement('div');
+    actions.className = 'dialog-actions';
+    const cancel = document.createElement('button');
+    cancel.type = 'button'; cancel.className = 'small'; cancel.textContent = t('cancel');
+    const remove = document.createElement('button');
+    remove.type = 'button'; remove.className = 'btn content-remove-confirm'; remove.textContent = t('removeContentConfirm');
+    let closed = false;
+    function finish(value) {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener('keydown', onKey, true);
+      modal.remove();
+      resolve(value);
+    }
+    function onKey(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault(); event.stopImmediatePropagation(); finish(false);
+      } else if (event.key === 'Tab') {
+        event.preventDefault(); event.stopImmediatePropagation();
+        (document.activeElement === cancel ? remove : cancel).focus();
+      }
+    }
+    cancel.onclick = () => finish(false);
+    remove.onclick = () => finish(true);
+    modal.onclick = event => { if (event.target === modal) finish(false); };
+    actions.append(cancel, remove);
+    panel.append(icon, heading, name, description, actions);
+    modal.append(panel);
+    document.body.append(modal);
+    document.addEventListener('keydown', onKey, true);
+    cancel.focus();
+  });
+}
+
+function renderInstalled() {
+  const list = $('installed-list');
+
+  const query =
+    $('installed-search').value.toLowerCase();
+
+  const items = installedItems.filter(item =>
+    String(item.name).toLowerCase().includes(query)
+  );
+
+  renderInstalledCount(items.length);
+
+  list.innerHTML = '';
+
+  if (!items.length) {
+    list.innerHTML = `
+      <div class="empty">
+        ${ICONS.box}
+        <h3>${t(query ? 'noMatches' : 'noContent')}</h3>
+        <p>${t(query ? 'noMatchesDesc' : 'noContentDesc')}</p>
+      </div>
+    `;
+
+    return;
+  }
+
+  for (const item of items) {
+    const row = document.createElement('div');
+
+    row.className =
+      'content-row' + (item.enabled ? '' : ' off');
+
+    row.innerHTML = `
+      <div class="item-icon">
+        ${iconHTML(item.icon)}
+      </div>
+
+      <div class="content-info">
+
+        <div class="item-name">
+          ${escapeHtml(item.name)}
+
+          ${item.update
+            ? `<span class="tag">${t('update')}</span>`
+            : ''}
+        </div>
+
+        <div class="item-desc">
+          ${escapeHtml(item.versionNumber || item.file)}
+        </div>
+
+      </div>
+
+      <label class="switch" title="${t('toggle')}">
+
+        <input type="checkbox"
+               aria-label="${t('toggle')}"
+               ${item.enabled ? 'checked' : ''}>
+
+        <span></span>
+
+      </label>
+
+      <button class="icon-btn danger"
+              title="${t('remove')}">
+        ${ICONS.trash}
+      </button>
+    `;
+
+    const toggle = row.querySelector('input');
+    const removeButton = row.querySelector('.danger');
+
+    const id = currentPackId;
+    const type = currentType;
+
+    // Instant switch animation.
+    // The file is changed in the background.
+
+    toggle.onchange = async () => {
+      const oldFile = item.file;
+      const oldEnabled = item.enabled;
+      const newEnabled = toggle.checked;
+
+      const key = `${id}:${type}:${oldFile}`;
+
+      if (pendingToggles.has(key)) {
+        toggle.checked = oldEnabled;
+        return;
+      }
+
+      pendingToggles.add(key);
+
+      toggle.disabled = true;
+      removeButton.disabled = true;
+
+      item.enabled = newEnabled;
+
+      row.classList.toggle('off', !newEnabled);
+
+      try {
+        const result = await bridge.contentToggle(
+          id, type, oldFile
+        );
+
+        if (!result?.ok) {
+          throw new Error(
+            result?.error || t('toggleFailed')
+          );
+        }
+
+        // Save the new filename returned by the backend.
+        // This is important for toggling the same mod again.
+
+        if (typeof result.file === 'string') {
+          item.file = result.file;
+        } else {
+          item.file = newEnabled
+            ? oldFile.replace(/\.disabled$/, '')
+            : oldFile + '.disabled';
+        }
+
+        item.enabled = newEnabled;
+
+      } catch (error) {
+        // Restore the previous state if the operation fails.
+
+        item.file = oldFile;
+        item.enabled = oldEnabled;
+
+        toggle.checked = oldEnabled;
+
+        row.classList.toggle('off', !oldEnabled);
+
+        toast(errorText(error), 'error');
+
+      } finally {
+        pendingToggles.delete(key);
+
+        toggle.disabled = false;
+        removeButton.disabled = false;
+
+        if (
+          id === currentPackId &&
+          type === currentType &&
+          currentPage === 'instance' &&
+          !row.isConnected
+        ) {
+          await loadInstalled(true);
+        }
+      }
+    };
+
+    removeButton.onclick = async () => {
+      if (removeButton.disabled || toggle.disabled) return;
+      removeButton.disabled = true;
+      toggle.disabled = true;
+
+      try {
+        if (!await confirmContentRemoval(item, type)) {
+          removeButton.disabled = false;
+          toggle.disabled = false;
+          if (removeButton.isConnected) removeButton.focus();
+          return;
+        }
+        const result = await bridge.contentRemove(
+          id, type, item.file
+        );
+
+        if (!result?.ok) {
+          throw new Error(
+            result?.error || t('removeFailed')
+          );
+        }
+
+        if (
+          id === currentPackId &&
+          type === currentType
+        ) {
+          installedItems = installedItems.filter(
+            entry => entry.file !== item.file
+          );
+
+          row.remove();
+
+          if (!installedItems.length) {
+            renderInstalled();
+          } else {
+            const query =
+              $('installed-search').value.toLowerCase();
+
+            const count = installedItems.filter(entry =>
+              String(entry.name).toLowerCase().includes(query)
+            ).length;
+
+            renderInstalledCount(count);
+          }
+        }
+
+        toast(t('removed'));
+
+      } catch (error) {
+        removeButton.disabled = false;
+        toggle.disabled = false;
+
+        toast(errorText(error), 'error');
+      }
+    };
+
+    list.appendChild(row);
+  }
+}
+
+$('installed-search').oninput = renderInstalled;
+
+$('update-btn').onclick = async () => {
+  if (updateBusy) return;
+
+  const id = currentPackId;
+  const type = currentType;
+
+  updateBusy = true;
+
+  $('update-btn').disabled = true;
+  $('update-btn').textContent = t('updating');
+
+  try {
+    const result = await bridge.contentUpdate(id, type);
+
+    if (!result?.ok) {
+      throw new Error(result?.error || t('updateFailed'));
+    }
+
+    toast(
+      `${t('updated')}: ${result.updated || 0}` +
+      (result.failed
+        ? ` · ${t('errors')}: ${result.failed}`
+        : ''),
+      result.failed ? 'error' : 'success'
+    );
+
+  } catch (error) {
+    toast(errorText(error), 'error');
+
+  } finally {
+    updateBusy = false;
+
+    $('update-btn').textContent = t('updateAll');
+
+    if (id === currentPackId && type === currentType) {
+      await loadInstalled(true);
+    }
+  }
+};
+
+// ========================================
+// MODRINTH BROWSER
+// ========================================
+
+$('browse-btn').onclick = async () => {
+  const pack = getPack();
+
+  if (!pack) return;
+
+  searchPage = 1;
+  browseHits = [];
+
+  $('browse-search').value = '';
+  $('optimization').checked = false;
+
+  $('optimization-wrap').hidden =
+    currentType !== 'mod';
+
+  $('browse-title').textContent =
+    t(typeKeys[currentType]);
+
+  $('browse-sub').textContent =
+    `${pack.name} · ${loaderNames[pack.loader]} · ${pack.version}`;
+
+  showPage('browse');
+
+  await searchContent();
+};
+
+function renderBrowseCount() {
+  $('browse-count').textContent =
+    `${searchResultCount.toLocaleString(language)} ${t('results')}`;
+}
+
+async function searchContent() {
+  const id = currentPackId;
+  const type = currentType;
+  const request = ++browseRequest;
+
+  $('browse-list').innerHTML =
+    `<div class="empty">${t('loadingModrinth')}</div>`;
+
+  $('browse-count').textContent = '';
+  $('pager').hidden = true;
+
+  try {
+    const result = await bridge.contentSearch(
+      $('browse-search').value,
+      id,
+      type,
+      $('optimization').checked,
+      searchPage
+    );
+
+    if (
+      request !== browseRequest ||
+      currentPage !== 'browse' ||
+      id !== currentPackId ||
+      type !== currentType
+    ) return;
+
+    if (!result?.ok) {
+      throw new Error(result?.error || t('searchFailed'));
+    }
+
+    searchResultCount = Number(result.total) || 0;
+
+    searchTotal = Math.max(
+      1,
+      Math.ceil(
+        searchResultCount / (Number(result.pageSize) || 20)
+      )
+    );
+
+    browseHits = result.hits || [];
+
+    renderBrowseCount();
+    renderBrowse(browseHits);
+    renderPagination();
+
+  } catch (error) {
+    if (request !== browseRequest) return;
+
+    $('browse-list').innerHTML = `
+      <div class="empty">
+        ${escapeHtml(errorText(error))}
+      </div>
+    `;
+  }
+}
+
+function renderBrowse(hits) {
+  const list = $('browse-list');
+  list.innerHTML = '';
+
+  if (!hits.length) {
+    list.innerHTML = `
+      <div class="empty">
+        <h3>${t('noResults')}</h3>
+        <p>${t('noResultsDesc')}</p>
+      </div>
+    `;
+
+    return;
+  }
+
+  const installedIds = new Set(
+    installedItems.map(item => item.projectId)
+  );
+
+  for (const hit of hits) {
+    const row = document.createElement('div');
+
+    const installed = installedIds.has(hit.id);
+
+    const id = currentPackId;
+    const type = currentType;
+    const key = `${id}:${type}:${hit.id}`;
+
+    const pending = pendingInstalls.has(key);
+
+    row.className =
+      'content-row' + (installed ? ' installed' : '');
+
+    row.innerHTML = `
+      <div class="item-icon">
+        ${iconHTML(hit.icon)}
+      </div>
+
+      <div class="content-info">
+
+        <div class="item-name">
+          ${escapeHtml(hit.title)}
+        </div>
+
+        <div class="item-desc">
+          by ${escapeHtml(hit.author)}
+        </div>
+
+        <div class="item-desc"
+             title="${escapeHtml(hit.description)}">
+          ${escapeHtml(hit.description)}
+        </div>
+
+      </div>
+
+      <div class="downloads">
+        ${ICONS.download}
+        ${formatDownloads(hit.downloads)}
+      </div>
+
+      <button class="small ${installed ? 'ok' : 'primary'}"
+              ${installed || pending ? 'disabled' : ''}>
+
+        ${installed
+          ? ICONS.check + t('installed')
+          : pending
+            ? t('installing')
+            : t('install')}
+
+      </button>
+    `;
+
+    const button = row.querySelector('button');
+
+    button.onclick = async () => {
+      if (pendingInstalls.has(key)) return;
+
+      pendingInstalls.add(key);
+
+      button.disabled = true;
+      button.textContent = t('installing');
+
+      try {
+        const result = await bridge.contentInstall(
+          hit.id, id, type
+        );
+
+        if (!result?.ok) {
+          throw new Error(
+            result?.error || t('installFailed')
+          );
+        }
+
+        button.innerHTML = ICONS.check + t('installed');
+        button.className = 'small ok';
+
+        row.classList.add('installed');
+
+        toast(
+          `${hit.title} ${t('installedSuccess')}`,
+          'success'
+        );
+
+        const fresh = await bridge.contentList(id, type);
+
+        if (
+          fresh?.ok &&
+          id === currentPackId &&
+          type === currentType
+        ) {
+          installedItems = fresh.items || [];
+
+          if (currentPage === 'browse') {
+            renderBrowse(browseHits);
+          }
+        }
+
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = t('install');
+
+        toast(errorText(error), 'error');
+
+      } finally {
+        pendingInstalls.delete(key);
+
+        if (
+          currentPage === 'browse' &&
+          id === currentPackId &&
+          type === currentType
+        ) {
+          renderBrowse(browseHits);
+        }
+      }
+    };
+
+    list.appendChild(row);
+  }
+}
+
+// ========================================
+// PAGINATION
+// ========================================
+
+function goToPage(page) {
+  page = Math.max(
+    1,
+    Math.min(searchTotal, Number(page) || 1)
+  );
+
+  if (page === searchPage) return;
+
+  searchPage = page;
+
+  searchContent();
+
+  document.querySelector('main').scrollTop = 0;
+}
+
+function renderPagination() {
+  const numbers = $('page-numbers');
+
+  numbers.innerHTML = '';
+
+  $('pager').hidden = searchTotal <= 1;
+
+  $('prev-page').disabled = searchPage <= 1;
+  $('next-page').disabled = searchPage >= searchTotal;
+
+  // Page 1 shows pages 1-5.
+  // Page 5 allows jumping up to page 10.
+
+  const start = Math.max(
+    1,
+    Math.floor(searchPage / 5) * 5 + 1
+  );
+
+  const end = Math.min(searchTotal, start + 4);
+
+  function addNumber(number) {
+    const button = document.createElement('button');
+
+    button.className =
+      'page-btn' + (number === searchPage ? ' active' : '');
+
+    button.textContent = number;
+
+    button.onclick = () => goToPage(number);
+
+    if (number === searchPage) {
+      button.setAttribute('aria-current', 'page');
+    }
+
+    numbers.appendChild(button);
+  }
+
+  if (start > 1) {
+    addNumber(start - 1);
+  }
+
+  for (let number = start; number <= end; number++) {
+    addNumber(number);
+  }
+
+  if (end < searchTotal) {
+    const dots = document.createElement('span');
+
+    dots.className = 'page-dots';
+    dots.textContent = '…';
+
+    numbers.appendChild(dots);
+  }
+}
+
+$('prev-page').onclick = () => {
+  goToPage(searchPage - 1);
+};
+
+$('next-page').onclick = () => {
+  goToPage(searchPage + 1);
+};
+
+$('browse-search').oninput = () => {
+  clearTimeout(searchTimer);
+
+  searchPage = 1;
+
+  searchTimer = setTimeout(() => {
+    if (currentPage === 'browse') {
+      searchContent();
+    }
+  }, 350);
+};
+
+$('optimization').onchange = () => {
+  searchPage = 1;
+  searchContent();
+};
+
+// ========================================
+// GAME LAUNCHING
+// ========================================
+
+function updatePlayButtons() {
+  const buttons = [
+    ...document.querySelectorAll('.play-btn'),
+    $('instance-play')
+  ];
+
+  for (const button of buttons) {
+    const active =
+      activeGameId &&
+      button.dataset.pack === activeGameId;
+
+    button.classList.remove('busy', 'live');
+    button.style.background = '';
+    button.style.color = '';
+
+    button.disabled = !!activeGameId;
+
+    if (active && gameState === 'running') {
+      button.textContent = t('stop');
+      button.disabled = false;
+      button.style.background = 'var(--danger)';
+      button.style.color = '#16181c';
+
+    } else if (active) {
+      button.textContent = t('launching');
+      button.classList.add('busy');
+
+    } else {
+      button.textContent = t('play');
+    }
+  }
+}
+
+async function playPack(id) {
+  if (activeGameId === id && gameState === 'running') return stopGame(id);
+  if (!profile) {
+    toast(t('notLoggedIn'), 'error');
+    return;
+  }
+
+  if (activeGameId) {
+    toast(t('alreadyRunning'));
+    return;
+  }
+
+  const pack = getPack(id);
+
+  if (!pack) return;
+
+  activeGameId = id;
+  gameState = 'downloading';
+
+  $('status').hidden = false;
+  $('status').classList.remove('bad');
+
+  $('status-text').textContent = t('preparing');
+
+  $('progress-bar').hidden = false;
+  $('progress-fill').style.width = '0%';
+
+  updatePlayButtons();
+
+  try {
+    // Clear the launcher's FPS setting.
+    // Minecraft should manage its own FPS limit.
+
+    const config = await bridge.settingsGet(id);
+
+    if (config?.settings && config.settings.fps != null) {
+      const saved = await bridge.settingsSet(id, {
+        ...config.settings,
+        fps: null
+      });
+
+      if (!saved?.ok) {
+        throw new Error(saved?.error || t('saveFailed'));
+      }
+    }
+
+    const result = await bridge.play(id);
+
+    if (!result?.ok) {
+      throw new Error(result?.error || t('launchFailed'));
+    }
+
+  } catch (error) {
+    activeGameId = null;
+    gameState = 'idle';
+
+    $('status').classList.add('bad');
+
+    $('status-text').textContent = errorText(error);
+    $('progress-bar').hidden = true;
+
+    toast(errorText(error), 'error');
+
+    updatePlayButtons();
+  }
+}
+
+bridge.onProgress(data => {
+  if (!activeGameId) return;
+
+  const percent = Math.max(
+    0,
+    Math.min(100, Number(data.percent) || 0)
+  );
+
+  $('status').hidden = false;
+
+  $('status-text').textContent =
+    `${t('downloading')} ${data.type || t('files')} · ${percent}%`;
+
+  $('progress-fill').style.width = percent + '%';
+});
+
+bridge.onState(async state => {
+  gameState = state;
+
+  if (state === 'downloading') {
+    $('status').hidden = false;
+    $('status').classList.remove('bad');
+
+    $('status-text').textContent = t('preparing');
+    $('progress-bar').hidden = false;
+  }
+
+  if (state === 'running') {
+    $('status-text').textContent = t('gameRunning');
+    $('progress-bar').hidden = true;
+  }
+
+  if (state === 'closed') {
+    activeGameId = null;
+    gameState = 'idle';
+
+    $('status').hidden = true;
+
+    await refreshPacks();
+  }
+
+  if (state === 'crashed') {
+    activeGameId = null;
+
+    $('status').hidden = false;
+    $('status').classList.add('bad');
+
+    $('status-text').textContent = t('gameCrashed');
+    $('progress-bar').hidden = true;
+
+    await refreshPacks();
+  }
+
+  updatePlayButtons();
+});
+
+bridge.onError(error => {
+  $('status').hidden = false;
+  $('status').classList.add('bad');
+
+  $('status-text').textContent = errorText(error);
+  $('progress-bar').hidden = true;
+
+  toast(errorText(error), 'error');
+});
+
+// ========================================
+// PLAYTIME
+// ========================================
+
+bridge.onPacksChanged(() => {
+  refreshPacks().catch(console.error);
+});
+
+setInterval(async () => {
+  if (gameState === 'running') {
+    await refreshPacks();
+  }
+}, 30000);
+
+// ========================================
+// STARTUP
+// ========================================
+
+
+function actionDialog(title, build) {
+  const modal = document.createElement('div'); modal.className='modal';
+  const panel=document.createElement('div'); panel.className='dialog';
+  const heading=document.createElement('h3');heading.textContent=title;panel.append(heading);modal.append(panel);document.body.append(modal);
+  const close=()=>modal.remove();
+  modal.onclick=e=>{if(e.target===modal)close();};
+  const button=(label,fn,primary=false)=>{const b=document.createElement('button');b.className=primary?'btn':'small';b.textContent=label;b.onclick=fn;return b;};
+  build(panel,close,button);
+}
+function openPackMenu(pack) {
+  actionDialog(pack.name,(panel,close,button)=>{
+    const actions=[ [t(pack.pinned?'unpin':'pin'),async()=>{await bridge.pinPack(pack.id);await refreshPacks();}], [t('packSettings'),()=>openPackSettings(pack.id)], [t('duplicate'),()=>duplicateDialog(pack)], [t('mpExport'),()=>mpExport(pack)], [language==='cs'?'Otevřít složku':'Open folder',()=>bridge.openFolder(pack.id)] ];
+    for(const [label,fn] of actions){const b=button(label,async()=>{close();try{await fn();}catch(e){toast(errorText(e),'error');}});b.style.cssText='display:block;width:100%;margin-bottom:8px;text-align:left';if(label===t('unpin') && pack.pinned){b.classList.add('pin-active');b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3l5 5-4 2-3 5-5-5 5-3 2-4zM9 15l-6 6"/></svg>');const mark=document.createElement('span');mark.textContent='✓';mark.style.float='right';b.append(mark);}panel.append(b);}
+    panel.append(button(t('cancel'),close));
+  });
+}
+function duplicateDialog(pack){
+  actionDialog(t('duplicate'),(panel,close,button)=>{
+    const name=document.createElement('input');name.className='input';name.style.width='100%';name.value=pack.name+(language==='cs'?' (kopie)':' (copy)');name.maxLength=80;name.setAttribute('aria-label',t('copyName'));panel.append(name);
+    const label=document.createElement('label');label.style.cssText='display:block;margin:16px 0';const check=document.createElement('input');check.type='checkbox';label.append(check,' '+t('copyWorlds'));panel.append(label);
+    const row=document.createElement('div');row.className='dialog-actions';const submit=button(t('duplicate'),async()=>{submit.disabled=true;try{const r=await bridge.duplicatePack(pack.id,check.checked,name.value);if(!r.ok)throw Error(r.error);close();await refreshPacks();}catch(e){toast(errorText(e),'error');submit.disabled=false;}},true);row.append(button(t('cancel'),close),submit);panel.append(row);
+  });
+}
+let stopPending=false;
+async function stopGame(id){
+  if(stopPending)return;
+  const perform=async(skip)=>{if(activeGameId!==id||gameState!=='running')return;stopPending=true;try{const r=await bridge.stop(id);if(!r.ok)throw Error(r.error);if(skip){localStorage.setItem('skip-stop-warning','1');$('stop-warning').checked=false;}}catch(e){toast(errorText(e),'error');}finally{stopPending=false;}};
+  if(localStorage.getItem('skip-stop-warning')==='1')return perform(false);
+  actionDialog(t('stopTitle'),(panel,close,button)=>{const p=document.createElement('p');p.textContent=t('stopDetail');panel.append(p);const label=document.createElement('label');const check=document.createElement('input');check.type='checkbox';label.append(check,' '+t('skipStop'));panel.append(label);const row=document.createElement('div');row.className='dialog-actions';const stop=button(t('stop'),()=>{close();perform(check.checked);},true);stop.style.background='var(--danger)';row.append(button(t('cancel'),close),stop);panel.append(row);});
+}
+$('stop-warning').checked=localStorage.getItem('skip-stop-warning')!=='1';
+$('stop-warning').onchange=()=>localStorage.setItem('skip-stop-warning',$('stop-warning').checked?'0':'1');
+
+// Community 1.5.0
+const COMMUNITY_VERSION = "1.5.0";
+Object.assign(translations.en,{"launcherVersion": "Launcher version", "unofficialLauncher": "Independent Minecraft Java Edition launcher. Not affiliated with Mojang or Microsoft.", "changelog": "Changelog", "whatsNew": "What’s new", "communityClose": "Close", "communityContinue": "Continue", "communitySoon": "Coming soon", "communitySupportText": "Financial support is not available yet. Thank you for your interest in supporting development!", "communityFree": "No payments are available through the launcher at this time.", "communityNewIntro": "Here’s what’s new in this version.", "communityHistoryIntro": "Release notes for recent launcher updates.", "communityFeedbackError": "Could not open the feedback form."});
+Object.assign(translations.cs,{"launcherVersion": "Verze launcheru", "unofficialLauncher": "Nezávislý launcher pro Minecraft Java Edition. Není spojený s Mojangem ani Microsoftem.", "changelog": "Historie změn", "whatsNew": "Co je nového", "communityClose": "Zavřít", "communityContinue": "Pokračovat", "communitySoon": "Již brzy", "communitySupportText": "Finanční podpora zatím není dostupná. Díky za zájem podpořit vývoj!", "communityFree": "Launcher momentálně nepřijímá žádné platby.", "communityNewIntro": "Přehled novinek v této verzi.", "communityHistoryIntro": "Přehled změn v posledních aktualizacích launcheru.", "communityFeedbackError": "Formulář zpětné vazby se nepodařilo otevřít."});
+const COMMUNITY_RELEASES = [
+  [
+    "1.5.0",
+    "Community & Polish",
+    "Komunita a vylepšení",
+    [
+      "Feedback opens the feedback form.",
+      "Support shows Coming soon; no payment is requested.",
+      "About, version display, changelog and a one-time What’s new dialog."
+    ],
+    [
+      "Zpětná vazba otevírá formulář.",
+      "Podpora zobrazuje Již brzy; nevyžaduje žádnou platbu.",
+      "Informace o launcheru, verze, historie změn a jednorázové okno Co je nového."
+    ]
+  ],
+  [
+    "1.4.3",
+    "Import fix",
+    "Oprava importu",
+    [
+      "Skips logs, crash reports and unnecessary game files when importing modpacks."
+    ],
+    [
+      "Při importu přeskakuje logy, hlášení pádů a nepotřebné herní soubory."
+    ]
+  ],
+  [
+    "1.4.2",
+    "Larger archives",
+    "Větší archivy",
+    [
+      "Local .mrpack import supports archives up to 2 GiB."
+    ],
+    [
+      "Místní import .mrpack podporuje archivy do 2 GiB."
+    ]
+  ],
+  [
+    "1.4.1",
+    "NeoForge",
+    "NeoForge",
+    [
+      "NeoForge installation, launch support and NeoForge modpacks."
+    ],
+    [
+      "Instalace a spouštění NeoForge a podpora jeho modpacků."
+    ]
+  ],
+  [
+    "1.4.0",
+    "Modrinth modpacks",
+    "Modpacky z Modrinthu",
+    [
+      "Discover, version selection, installation and .mrpack import/export."
+    ],
+    [
+      "Discover, výběr verze, instalace a import/export .mrpack."
+    ]
+  ],
+  [
+    "1.3.0",
+    "Java runtime",
+    "Java",
+    [
+      "Automatic Java installation and selection."
+    ],
+    [
+      "Automatická instalace a výběr Javy."
+    ]
+  ],
+  [
+    "1.2.1",
+    "Visual polish",
+    "Vizuální úpravy",
+    [
+      "Improved pinned modpack indicators."
+    ],
+    [
+      "Vylepšené označení připnutých modpacků."
+    ]
+  ],
+  [
+    "1.2.0",
+    "Library & community",
+    "Knihovna a komunita",
+    [
+      "Pin and duplicate modpacks, stop Minecraft, community buttons."
+    ],
+    [
+      "Připínání a duplikování modpacků, zastavení Minecraftu, komunitní tlačítka."
+    ]
+  ]
+];
+const communitySeenKey='launcher-whats-new-seen';
+let communityModal=null;
+function communityDialog(title, build, onClose=()=>{}) {
+  if(communityModal) return;
+  const previous=document.activeElement;
+  const modal=document.createElement('div');modal.className='modal';
+  const panel=document.createElement('div');panel.className='dialog community-dialog';panel.tabIndex=-1;
+  panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','community-dialog-title');
+  const heading=document.createElement('h3');heading.id='community-dialog-title';heading.textContent=title;panel.append(heading);modal.append(panel);
+  let closed=false;
+  const close=()=>{if(closed)return;closed=true;modal.remove();communityModal=null;document.removeEventListener('keydown',onKey,true);onClose();if(previous?.isConnected)previous.focus();};
+  const onKey=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}else if(e.key==='Tab'){const focusable=[...panel.querySelectorAll('button:not(:disabled)')];if(!focusable.length)return;const first=focusable[0],last=focusable[focusable.length-1];if(e.shiftKey&&(document.activeElement===first||document.activeElement===panel)){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}};
+  const button=(label,fn=close)=>{const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=label;b.onclick=fn;return b;};
+  build(panel,close,button);document.body.append(modal);communityModal=modal;document.addEventListener('keydown',onKey,true);modal.onclick=e=>{if(e.target===modal)close();};panel.focus();
+}
+function communityParagraph(text,cls='community-intro'){const p=document.createElement('p');p.className=cls;p.textContent=text;return p;}
+function showSupport(){communityDialog(t('support'),(panel,close,button)=>{
+  const heart=document.createElement('div');heart.className='community-heart';heart.setAttribute('aria-hidden','true');heart.innerHTML='<svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/></svg>';
+  const title=document.createElement('h2');title.textContent=t('communitySoon');panel.append(heart,title,communityParagraph(t('communitySupportText')),communityParagraph(t('communityFree'),'community-note'));
+  const actions=document.createElement('div');actions.className='dialog-actions';actions.append(button(t('communityClose')));panel.append(actions);
+});}
+function showCommunityReleases(latestOnly=false){communityDialog(t(latestOnly?'whatsNew':'changelog'),(panel,close,button)=>{
+  panel.append(communityParagraph(t(latestOnly?'communityNewIntro':'communityHistoryIntro')));
+  for(const [version,enTitle,csTitle,enItems,csItems] of (latestOnly?COMMUNITY_RELEASES.slice(0,1):COMMUNITY_RELEASES)){
+    const card=document.createElement('section');card.className='community-release';const heading=document.createElement('h4');const v=document.createElement('span');v.className='community-version';v.textContent='v'+version;heading.append(v,' · '+(language==='cs'?csTitle:enTitle));
+    const list=document.createElement('ul');for(const entry of (language==='cs'?csItems:enItems)){const li=document.createElement('li');li.textContent=entry;list.append(li);}card.append(heading,list);panel.append(card);
+  }
+  const actions=document.createElement('div');actions.className='dialog-actions';actions.append(button(t(latestOnly?'communityContinue':'communityClose')));panel.append(actions);
+},()=>{if(latestOnly)localStorage.setItem(communitySeenKey,COMMUNITY_VERSION);});}
+$('launcher-version').textContent=COMMUNITY_VERSION;
+$('support-btn').onclick=showSupport;
+$('feedback-btn').onclick=async()=>{const b=$('feedback-btn');b.disabled=true;try{const r=await bridge.community('feedback');if(!r?.ok)throw Error(t('communityFeedbackError'));}catch(e){toast(t('communityFeedbackError'),'error');}finally{b.disabled=false;}};
+$('changelog-btn').onclick=()=>showCommunityReleases(false);
+$('whats-new-btn').onclick=()=>showCommunityReleases(true);
+function showCommunityOnStartup(){if(localStorage.getItem(communitySeenKey)!==COMMUNITY_VERSION)showCommunityReleases(true);}
+// End Community 1.5.0
+
+
+// Discover and portable modpacks. All remote strings are rendered as text.
+let mpOffset=0,mpTotal=0,mpHits=[],mpRequest=0,mpBusy=false,mpLoaded=false;
+const mpText=(en,cs)=>language==='cs'?cs:en;
+const mpCheck=r=>{if(!r?.ok)throw Error(r?.error||t('unknownError'));return r;};
+function mpStatus(message,error=false){$('mp-status').textContent=message;$('mp-status').style.color=error?'var(--danger)':'var(--muted)';}
+function mpButton(label,action,primary=false){const b=document.createElement('button');b.className=primary?'btn':'small';b.textContent=label;b.onclick=action;return b;}
+function mpRender(){const grid=$('mp-results');grid.replaceChildren();for(const hit of mpHits){const card=document.createElement('div');card.className='content-row';const image=document.createElement('div');image.className='pack-icon';try{const u=new URL(hit.icon_url);if(u.protocol==='https:'&&['cdn.modrinth.com','cdn-raw.modrinth.com'].includes(u.hostname)){const img=document.createElement('img');img.src=u.href;img.alt='';image.append(img);}else throw Error();}catch{image.textContent='⬡';}const info=document.createElement('div');info.style.cssText='flex:1;min-width:0';const title=document.createElement('div');title.style.fontWeight='700';title.textContent=hit.title;const desc=document.createElement('div');desc.className='small-text';desc.style.cssText='overflow-wrap:anywhere;margin-top:5px';desc.textContent=hit.description||'';const meta=document.createElement('div');meta.className='small-text';meta.style.marginTop='7px';meta.textContent=`${hit.author||''} · ${formatDownloads(hit.downloads)} ${mpText('downloads','stažení')}`;info.append(title,desc,meta);const b=mpButton(t('mpVersions'),()=>mpChoose(hit),true);b.disabled=mpBusy;card.append(image,info,b);grid.append(card);}if(!mpHits.length){const empty=document.createElement('p');empty.className='muted';empty.textContent=t('mpEmpty');grid.append(empty);}$('mp-count').textContent=`${mpTotal.toLocaleString(language)} ${t('mpResults')}`;$('mp-prev').disabled=mpOffset===0;$('mp-next').disabled=mpOffset+20>=mpTotal;}
+async function mpSearch(reset=true){if(reset)mpOffset=0;const req=++mpRequest;mpStatus(t('mpLoading'));try{const r=mpCheck(await bridge.modpackSearch($('mp-query').value,mpOffset,$('mp-sort').value,$('mp-loader').value,$('mp-mc').value));if(req!==mpRequest)return;mpHits=r.hits||[];mpTotal=r.total||0;mpLoaded=true;mpRender();mpStatus('');}catch(e){if(req===mpRequest)mpStatus(errorText(e),true);}}
+function mpLock(value){mpBusy=value;$('mp-import').disabled=value;$('library-import').disabled=value;$('mp-progress').hidden=!value;if(value)$('mp-progress-text').textContent=t('mpLoading');mpRender();}
+async function mpOperation(fn,exporting=false){if(mpBusy)return;mpLock(true);try{const r=mpCheck(await fn());if(r.cancelled)return;if(exporting){toast(t('mpExported'),'success');if(r.omitted?.length){actionDialog(t('mpOmitted'),(panel,close,button)=>{const p=document.createElement('p');p.textContent=t('mpOmittedDesc');const pre=document.createElement('pre');pre.style.cssText='max-height:250px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere';pre.textContent=r.omitted.join('\n');panel.append(p,pre,button('OK',close,true));});}}else if(r.pack){await refreshPacks();await openPack(r.pack.id);toast(t('mpInstalled'),'success');}}catch(e){toast(errorText(e),'error');mpStatus(errorText(e),true);}finally{mpLock(false);}}
+async function mpChoose(hit){if(mpBusy)return;mpStatus(t('mpLoading'));try{const r=mpCheck(await bridge.modpackVersions(hit.project_id));mpStatus('');actionDialog(hit.title,(panel,close,button)=>{const label=document.createElement('p');label.textContent=t('mpChooseVersion');const select=document.createElement('select');select.style.cssText='width:100%;margin-bottom:15px';const versions=r.versions||[];for(const v of versions){const o=document.createElement('option');o.value=v.id;o.textContent=`${v.name||v.number} · ${v.gameVersions.join(', ')} · ${v.loaders.join(', ')} · ${v.type}`;o.disabled=!v.loaders.some(l=>['fabric','forge','quilt','vanilla','neoforge','minecraft'].includes(l));select.append(o);}const first=Array.from(select.options).find(o=>!o.disabled);if(first)select.value=first.value;const warning=document.createElement('p');warning.className='small-text';warning.textContent=t('mpTrust');const row=document.createElement('div');row.className='dialog-actions';const install=button(t('mpInstall'),()=>{const v=select.value;close();mpOperation(()=>bridge.modpackInstall(hit.project_id,v));},true);install.disabled=!first;row.append(button(t('cancel'),close),install);panel.append(label,select,warning,row);});}catch(e){mpStatus(errorText(e),true);}}
+function mpImport(){if(mpBusy)return;actionDialog(t('mpImport'),(panel,close,button)=>{const p=document.createElement('p');p.textContent=t('mpTrust');const row=document.createElement('div');row.className='dialog-actions';row.append(button(t('cancel'),close),button(t('mpImport'),()=>{close();mpOperation(()=>bridge.modpackImport());},true));panel.append(p,row);});}
+function mpExport(item){if(mpBusy)return;actionDialog(t('mpExport'),(panel,close,button)=>{const p=document.createElement('p');p.textContent=t('mpExportInfo');const label=document.createElement('label');label.style.cssText='display:block;margin:12px 0';const check=document.createElement('input');check.type='checkbox';label.append(check,' '+t('mpIncludeConfig'));const row=document.createElement('div');row.className='dialog-actions';row.append(button(t('cancel'),close),button(t('mpExport'),()=>{close();mpOperation(()=>bridge.modpackExport(item.id,check.checked),true);},true));panel.append(p,label,row);});}
+$('nav-discover').onclick=()=>{showPage('discover');if(!mpLoaded)mpSearch();};$('mp-search').onclick=()=>mpSearch();$('mp-query').onkeydown=e=>{if(e.key==='Enter')mpSearch();};for(const id of ['mp-sort','mp-loader','mp-mc'])$(id).onchange=()=>mpSearch();$('mp-prev').onclick=()=>{mpOffset=Math.max(0,mpOffset-20);mpSearch(false);};$('mp-next').onclick=()=>{mpOffset+=20;mpSearch(false);};$('mp-import').onclick=mpImport;$('library-import').onclick=mpImport;
+bridge.onModpackProgress(d=>{const p=$('mp-progress');p.hidden=false;const label=d.stage==='exporting'?t('mpExporting'):d.stage==='downloading'?t('mpDownloading'):t('mpInstalling');$('mp-progress-text').textContent=label+(d.total?` · ${d.done}/${d.total}`:'')+(d.file?' · '+d.file:'');const bar=$('mp-bar');if(d.total){bar.max=d.total;bar.value=d.done;}else bar.removeAttribute('value');});document.addEventListener('launcher-language',()=>{if(mpLoaded)mpRender();});
+
+async function init() {
+  applyLanguage();
+
+  try {
+    await Promise.all([refreshPacks(), restoreAccount()]);
+  } finally {
+    showCommunityOnStartup();
+  }
+}
+
+try {
+const appearance = window.installAppearance({
+  bridge,
+  getPacks: () => packs,
+  getCurrentPack: () => currentPackId,
+  openPack,
+  showPage,
+  refreshPacks,
+  iconHTML
+});
+
+const packObserver = new MutationObserver(() => {
+  appearance.renderSidebar();
+});
+
+packObserver.observe($('pack-grid'), {
+  childList: true
+});
+
+} catch (error) {
+  console.error("Appearance initialization failed:", error);
+}
+
+init();
+
+})();
+</script>
+
+</body>
+</html>
