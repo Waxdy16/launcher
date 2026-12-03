@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Content-Security-Policy"
 content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.modrinth.com https://cdn-raw.modrinth.com https://mc-heads.net https://textures.minecraft.net; connect-src 'self' https://textures.minecraft.net;">
-<title>Launcher</title>
+<title>WaxLauncher</title>
 
 <style>
 :root {
@@ -94,14 +94,19 @@ aside {
 .logo {
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  flex-shrink: 0;
   margin-bottom: 10px;
-  background: var(--accent);
-  color: var(--on-accent);
   display: grid;
   place-items: center;
-  font-size: 24px;
+  background: transparent;
 }
+.logo img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  user-select: none;
+}
+[data-theme="light"] .logo img { filter: invert(1); }
 
 .nav {
   width: 48px;
@@ -1105,13 +1110,49 @@ h2 { font-size: 23px; margin-bottom: 6px; }
 .content-remove-confirm { background:#b91c1c; color:#fff; }
 .content-remove-confirm:focus-visible, .content-remove-dialog .small:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 
+
+/* Persistent release notification */
+#wax-update-banner { flex:none; display:flex; align-items:center; gap:12px; padding:11px 24px; background:var(--accent-soft); border-bottom:1px solid var(--border); flex-wrap:wrap; }
+.wax-update-copy { flex:1; min-width:130px; }
+#wax-update-title { display:block; font-size:14px; color:var(--text); font-weight:700; }
+#wax-update-description { font-size:12px; color:var(--muted); }
+#wax-update-banner .small { background:var(--surface); }
+#wax-update-banner .small.primary { background:var(--accent); color:var(--on-accent); }
+.wax-release-notes { white-space:pre-wrap; overflow-wrap:anywhere; max-height:46vh; overflow:auto; font:inherit; font-size:13px; line-height:1.6; margin:0; }
+
+
+/* WaxCore / News: existing theme tokens and controls */
+.wax-core-layout{display:grid;grid-template-columns:minmax(230px,1fr) minmax(270px,1fr);gap:18px;align-items:start}
+.wax-core-preview{position:relative;min-height:350px;overflow:hidden;text-align:center}
+#wax-preview-canvas{display:block;width:300px;height:auto;max-width:100%;aspect-ratio:300/280;margin:0 auto}
+#wax-preview-tag{display:inline-flex;align-items:center;gap:3px;background:rgba(0,0,0,.60);color:white;padding:4px 8px;max-width:100%;font-size:14px;line-height:20px;white-space:nowrap;overflow:hidden}
+#wax-preview-tag img{width:24px;height:20px;object-fit:contain;flex:none}
+#wax-preview-name{overflow:hidden;text-overflow:ellipsis}
+.wax-core-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.wax-core-row:last-child{border-bottom:0}
+.wax-core-switch{width:44px;height:25px;border:0;border-radius:20px;background:var(--border);padding:3px;flex:none;display:flex;align-items:center;transition:background .2s}
+.wax-core-switch::after{content:'';width:19px;height:19px;background:white;border-radius:50%;transition:transform .2s}
+.wax-core-switch[aria-checked=true]{background:var(--accent)}
+.wax-core-switch[aria-checked=true]::after{transform:translateX(19px)}
+#nav-waxcore,#nav-news{position:relative;flex-shrink:0}
+#nav-waxcore img{width:29px;height:29px;object-fit:contain;filter:brightness(0) invert(65%)}
+#nav-waxcore.active img{filter:none;opacity:1}
+[data-theme=light] #nav-waxcore.active img{filter:brightness(0)}
+#news-dot{position:absolute;top:7px;right:7px;background:var(--accent);width:8px;height:8px;border-radius:50%;border:1px solid var(--surface)}
+.wax-news-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:13px;margin:0}
+.wax-news-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.wax-news-head img{width:45px;height:45px;object-fit:contain}
+.wax-delete-menu{color:var(--danger)!important}
+@media(max-width:850px){.wax-core-layout{grid-template-columns:1fr}}
 </style>
 </head>
 
 <body>
 
 <aside>
-  <div class="logo">⛏</div>
+  <div class="logo" title="WaxLauncher" aria-label="WaxLauncher">
+    <img src="assets/wax-mark.png" alt="WaxLauncher" draggable="false">
+  </div>
 
   <button class="nav active"
           id="nav-library"
@@ -1128,6 +1169,8 @@ h2 { font-size: 23px; margin-bottom: 6px; }
 
   <div class="spacer"></div>
 
+  <button class="nav" id="nav-waxcore" data-page="waxcore" data-title="waxcore"><img src="assets/wax-mark.png" alt=""></button>
+  <button class="nav" id="nav-news" data-page="news" data-title="news"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="15" height="16" rx="2"/><path d="M5 8H3v10a2 2 0 0 0 2 2M9 8h7M9 12h7M9 16h4"/></svg><span id="news-dot" hidden></span></button>
   <button class="nav"
           id="nav-settings"
           data-title="settings"
@@ -1176,7 +1219,11 @@ h2 { font-size: 23px; margin-bottom: 6px; }
     </div>
   </div>
 </header>
-
+<div id="wax-update-banner" hidden role="region" aria-label="WaxLauncher update">
+  <div class="wax-update-copy" aria-live="polite"><span id="wax-update-title"></span><span id="wax-update-description"></span></div>
+  <button class="small" id="wax-update-notes" type="button"></button>
+  <button class="small primary" id="wax-update-action" type="button"></button>
+</div>
 <main>
 
   <!-- LIBRARY -->
@@ -1331,6 +1378,34 @@ h2 { font-size: 23px; margin-bottom: 6px; }
 
   <!-- LAUNCHER SETTINGS -->
 
+  <section class="page" id="page-waxcore">
+    <div class="heading"><div><h2>WaxCore</h2><p class="sub" data-i18n="coreDesc"></p></div><span class="small-text" data-i18n="corePreviewVersion"></span></div>
+    <div class="wax-core-layout">
+      <div class="setting-card wax-core-preview">
+        <div id="wax-preview-tag" hidden><img src="assets/wax-mark.png" alt=""><span id="wax-preview-name"></span></div>
+        <canvas id="wax-preview-canvas" width="300" height="280" hidden></canvas>
+        <p id="wax-preview-message" class="small-text" role="status"></p>
+        <button id="wax-preview-refresh" class="small" data-i18n="coreRefresh"></button>
+        <p class="small-text" style="margin-top:12px" data-i18n="corePreviewHint"></p>
+      </div>
+      <div>
+        <div class="setting-card">
+          <div class="wax-core-row"><div><h3 data-i18n="coreNametag"></h3><p data-i18n="coreNametagDesc"></p></div><button id="wax-core-toggle" class="wax-core-switch" role="switch" aria-checked="true" data-title="coreNametag"></button></div>
+          <p id="wax-core-state" style="margin-top:12px"></p><p data-i18n="corePending"></p>
+        </div>
+        <div class="setting-card"><h3 data-i18n="coreCompatibility"></h3>
+          <div class="wax-core-row"><strong>Fabric 1.21.11</strong><span id="wax-core-compat" style="color:var(--accent)" data-i18n="coreTesting"></span></div>
+          <div class="wax-core-row"><span>Fabric 1.21.7</span><span style="color:var(--accent)" data-i18n="communitySoon"></span></div>
+          <div class="wax-core-row"><span>Fabric 1.21.4</span><span style="color:var(--accent)" data-i18n="communitySoon"></span></div>
+          <div class="wax-core-row"><span data-i18n="coreOther"></span><span class="muted" data-i18n="coreUnsupported"></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="page" id="page-news">
+    <div class="heading"><div><h2 data-i18n="news"></h2><p class="sub" data-i18n="communityHistoryIntro"></p></div><button id="news-refresh" class="small" data-i18n="newsRefresh"></button></div>
+    <p id="news-status" class="small-text" role="status"></p><div id="news-list"></div>
+  </section>
   <section class="page" id="page-settings">
 
     <h2 data-i18n="launcherSettings"></h2>
@@ -1364,9 +1439,10 @@ h2 { font-size: 23px; margin-bottom: 6px; }
     <div class="setting-card">
       <h3 data-i18n="about"></h3>
       <p data-i18n="aboutDesc"></p>
-      <div class="community-about-version"><span data-i18n="launcherVersion"></span> <strong id="launcher-version">1.5.0</strong></div>
+      <div class="community-about-version"><span data-i18n="launcherVersion"></span> <strong id="launcher-version">1.6.0</strong></div>
       <p class="small-text" data-i18n="unofficialLauncher"></p>
-      <div class="community-actions"><button class="small" id="changelog-btn" data-i18n="changelog"></button><button class="small" id="whats-new-btn" data-i18n="whatsNew"></button></div>
+      <div class="community-actions" style="margin-bottom:12px"><button class="small primary" id="update-button" data-i18n="updateCheck"></button><span class="small-text" id="update-status" role="status" aria-live="polite"></span></div>
+
     </div>
 
   </section>
@@ -1721,7 +1797,7 @@ const translations = {
     language: 'Language',
     languageDesc: 'Choose your preferred launcher language.',
     about: 'About',
-    aboutDesc: 'Custom Minecraft Java Edition launcher.',
+    aboutDesc: 'WaxLauncher — custom Minecraft Java Edition launcher.',
     chooseIcon: 'Choose image',
     changeIcon: 'Change image',
     iconChanged: 'Modpack image updated.',
@@ -1782,7 +1858,11 @@ const translations = {
     gameRunning: 'Minecraft is running.',
     gameCrashed: 'Minecraft closed unexpectedly.',
     notLoggedIn: 'Sign in with a Microsoft account first.',
-    alreadyRunning: 'Minecraft is already running.',
+    alreadyRunning: 'This modpack is already running.',
+    launchBusy: 'Wait for the current launch or download to finish.',
+    instanceRunning: 'Close this modpack before changing its files.',
+    stopping: 'Stopping...',
+    activeGames: 'Running Minecraft instances',
     launchFailed: 'Minecraft could not start.',
     unknownPack: 'Modpack not found.',
     unknownError: 'Unknown error',
@@ -1833,7 +1913,7 @@ const translations = {
     language: 'Jazyk',
     languageDesc: 'Vyber si jazyk launcheru.',
     about: 'O launcheru',
-    aboutDesc: 'Vlastní Minecraft Java Edition launcher.',
+    aboutDesc: 'WaxLauncher — vlastní Minecraft Java Edition launcher.',
     chooseIcon: 'Vybrat obrázek',
     changeIcon: 'Změnit obrázek',
     iconChanged: 'Obrázek modpacku byl změněn.',
@@ -1894,7 +1974,11 @@ const translations = {
     gameRunning: 'Minecraft je spuštěný.',
     gameCrashed: 'Minecraft se neočekávaně ukončil.',
     notLoggedIn: 'Nejdřív se přihlas Microsoft účtem.',
-    alreadyRunning: 'Minecraft už je spuštěný.',
+    alreadyRunning: 'Tento modpack už je spuštěný.',
+    launchBusy: 'Počkej na dokončení spouštění nebo stahování.',
+    instanceRunning: 'Před úpravou souborů tento modpack vypni.',
+    stopping: 'Ukončování...',
+    activeGames: 'Spuštěné instance Minecraftu',
     launchFailed: 'Minecraft se nepodařilo spustit.',
     unknownPack: 'Modpack nebyl nalezen.',
     unknownError: 'Neznámá chyba',
@@ -1966,8 +2050,11 @@ let searchTimer = null;
 let installedRequest = 0;
 let browseRequest = 0;
 
-let activeGameId = null;
-let gameState = 'idle';
+const gameStates = new Map();
+let preparingGameId = null;
+let localLaunchId = null;
+let gameNotice = null;
+let gameRevision = 0;
 let authBusy = false;
 let settingsPackId = null;
 let iconBusy = false;
@@ -2001,6 +2088,8 @@ function errorText(error) {
   const messages = {
     'not-logged-in': 'notLoggedIn',
     'already-running': 'alreadyRunning',
+    'launch-busy': 'launchBusy',
+    'instance-running': 'instanceRunning',
     'launch-failed': 'launchFailed',
     'unknown-modpack': 'unknownPack'
   };
@@ -2155,9 +2244,7 @@ function applyLanguage() {
     updateLoaderHint();
   }
 
-  if (gameState === 'running') {
-    $('status-text').textContent = t('gameRunning');
-  }
+  renderGameStatus();
 
   updatePlayButtons();
   document.dispatchEvent(new Event('launcher-language'));
@@ -2199,6 +2286,7 @@ setTheme(localStorage.getItem('launcher-theme') || 'dark');
 // ========================================
 
 function showPage(page) {
+  if(currentPage==='browse'&&page!=='browse'){clearTimeout(searchTimer);browseRequest++;}
   currentPage = page;
 
   document.querySelectorAll('.page').forEach(element => {
@@ -2215,6 +2303,8 @@ function showPage(page) {
 
   if (page === 'discover') {
     $('nav-discover').classList.add('active');
+  } else if (page === 'waxcore' || page === 'news') {
+    $('nav-'+page).classList.add('active');
   } else if (page === 'settings') {
     $('nav-settings').classList.add('active');
   } else {
@@ -2228,6 +2318,8 @@ document.querySelectorAll('[data-page]').forEach(button => {
   button.onclick = async () => {
     showPage(button.dataset.page);
 
+    if (button.dataset.page === 'waxcore') await openWaxCore();
+    if (button.dataset.page === 'news') await openNews();
     if (button.dataset.page === 'library') {
       await refreshPacks();
     }
@@ -2302,6 +2394,7 @@ function applyAccountResult(result) {
   accounts = result.accounts || [];
 
   renderAccounts();
+  document.dispatchEvent(new Event("wax-account-changed"));
   if (profile) document.dispatchEvent(new Event("launcher-account-ready"));
 }
 
@@ -2872,7 +2965,7 @@ function confirmPackDeletion(id) {
 
 $('delete-pack').onclick = async () => {
   const id = settingsPackId;
-  if (!id || activeGameId) { $('settings-error').textContent = t('closeGame'); return; }
+  if (!id || gameStates.size || localLaunchId || preparingGameId) { $('settings-error').textContent = t('closeGame'); return; }
   if (!await confirmPackDeletion(id)) return;
   const button = $('delete-pack');
   button.disabled = true;
@@ -3344,6 +3437,7 @@ function renderBrowseCount() {
 }
 
 async function searchContent() {
+  clearTimeout(searchTimer);searchTimer=null;
   const id = currentPackId;
   const type = currentType;
   const request = ++browseRequest;
@@ -3622,206 +3716,114 @@ $('next-page').onclick = () => {
   goToPage(searchPage + 1);
 };
 
-$('browse-search').oninput = () => {
-  clearTimeout(searchTimer);
-
-  searchPage = 1;
-
-  searchTimer = setTimeout(() => {
-    if (currentPage === 'browse') {
-      searchContent();
-    }
-  }, 350);
-};
-
-$('optimization').onchange = () => {
-  searchPage = 1;
-  searchContent();
-};
+function scheduleBrowseSearch(immediate=false){
+  clearTimeout(searchTimer);browseRequest++;searchPage=1;browseHits=[];
+  $('pager').hidden=true;$('browse-count').textContent='';
+  $('browse-list').innerHTML=`<div class="empty">${t('loadingModrinth')}</div>`;
+  if(currentPage!=='browse')return;
+  if(immediate)searchContent();else searchTimer=setTimeout(()=>{if(currentPage==='browse')searchContent();},350);
+}
+$('browse-search').addEventListener('input',e=>{if(!e.isComposing)scheduleBrowseSearch();});
+$('browse-search').addEventListener('compositionend',()=>scheduleBrowseSearch());
+$('browse-search').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();scheduleBrowseSearch(true);}});
+$('optimization').onchange=()=>scheduleBrowseSearch(true);
 
 // ========================================
 // GAME LAUNCHING
 // ========================================
 
+function gameName(id) { return getPack(id)?.name || 'Minecraft'; }
+function renderGameStatus() {
+  const pendingId = preparingGameId || localLaunchId;
+  const pending = pendingId && gameStates.get(pendingId);
+  const live = [...gameStates.values()].filter(g=>g.state==='running'||g.state==='stopping');
+  const status = $('status'), text = $('status-text'), bar = $('progress-bar');
+  status.hidden = !pendingId && !live.length && !gameNotice;
+  status.classList.toggle('bad',!!gameNotice && !pendingId);
+  bar.hidden = !pendingId;
+  const suffix = live.length ? ` · ${t('activeGames')}: ${live.length}` : '';
+  if (pendingId) {
+    const percent = pending?.percent || 0;
+    text.textContent = `${gameName(pendingId)} — ${pending?.type ? `${t('downloading')} ${pending.type} · ${percent}%` : t('preparing')}${suffix}`;
+    $('progress-fill').style.width = percent+'%';
+  } else if (gameNotice) {
+    text.textContent = `${gameName(gameNotice.id)} — ${errorText(gameNotice.error)}${suffix}`;
+  } else if (live.length) {
+    text.textContent = `${t('activeGames')}: ${live.length} · ${live.map(g=>gameName(g.id)).join(', ')}`;
+  } else text.textContent = '';
+}
 function updatePlayButtons() {
-  const buttons = [
-    ...document.querySelectorAll('.play-btn'),
-    $('instance-play')
-  ];
-
-  for (const button of buttons) {
-    const active =
-      activeGameId &&
-      button.dataset.pack === activeGameId;
-
-    button.classList.remove('busy', 'live');
-    button.style.background = '';
-    button.style.color = '';
-
-    button.disabled = !!activeGameId;
-
-    if (active && gameState === 'running') {
-      button.textContent = t('stop');
-      button.disabled = false;
-      button.style.background = 'var(--danger)';
-      button.style.color = '#16181c';
-
-    } else if (active) {
-      button.textContent = t('launching');
-      button.classList.add('busy');
-
-    } else {
-      button.textContent = t('play');
-    }
+  for (const button of [...document.querySelectorAll('.play-btn'),$('instance-play')]) {
+    if (!button) continue;
+    const id = button.dataset.pack, game = gameStates.get(id);
+    button.classList.remove('busy','live');
+    button.style.background=''; button.style.color='';
+    button.disabled=!!(preparingGameId || localLaunchId);
+    if (game?.state==='running') {
+      button.textContent=t('stop'); button.disabled=false;
+      button.style.background='var(--danger)'; button.style.color='#16181c';
+    } else if (game?.state==='stopping') {
+      button.textContent=t('stopping'); button.disabled=true; button.classList.add('busy');
+    } else if (game || localLaunchId===id) {
+      button.textContent=t('launching'); button.disabled=true; button.classList.add('busy');
+    } else button.textContent=t('play');
   }
+  renderGameStatus();
 }
-
+function applyGameSnapshot(snapshot) {
+  if(!snapshot || !Array.isArray(snapshot.games)) return;
+  gameStates.clear();
+  for(const g of snapshot.games) gameStates.set(g.id,g);
+  preparingGameId = snapshot.preparingId || null;
+  updatePlayButtons();
+}
+async function restoreGames() {
+  const revision = gameRevision;
+  try { const state=await bridge.gameStatus(); if(revision===gameRevision)applyGameSnapshot(state); }
+  catch(e) { console.error('Game status:',e); }
+}
 async function playPack(id) {
-  if (activeGameId === id && gameState === 'running') return stopGame(id);
-  if (!profile) {
-    toast(t('notLoggedIn'), 'error');
-    return;
-  }
-
-  if (activeGameId) {
-    toast(t('alreadyRunning'));
-    return;
-  }
-
-  const pack = getPack(id);
-
-  if (!pack) return;
-
-  activeGameId = id;
-  gameState = 'downloading';
-
-  $('status').hidden = false;
-  $('status').classList.remove('bad');
-
-  $('status-text').textContent = t('preparing');
-
-  $('progress-bar').hidden = false;
-  $('progress-fill').style.width = '0%';
-
-  updatePlayButtons();
-
+  if (gameStates.get(id)?.state==='running') return stopGame(id);
+  if (gameStates.has(id)) return;
+  if (!profile) {toast(t('notLoggedIn'),'error');return;}
+  if (preparingGameId || localLaunchId) {toast(t('launchBusy'));return;}
+  if (!getPack(id)) return;
+  localLaunchId=id; gameNotice=null; updatePlayButtons();
   try {
-    // Clear the launcher's FPS setting.
-    // Minecraft should manage its own FPS limit.
-
-    const config = await bridge.settingsGet(id);
-
-    if (config?.settings && config.settings.fps != null) {
-      const saved = await bridge.settingsSet(id, {
-        ...config.settings,
-        fps: null
-      });
-
-      if (!saved?.ok) {
-        throw new Error(saved?.error || t('saveFailed'));
-      }
+    const config=await bridge.settingsGet(id);
+    if (config?.settings && config.settings.fps!=null) {
+      const saved=await bridge.settingsSet(id,{...config.settings,fps:null});
+      if(!saved?.ok)throw new Error(saved?.error||t('saveFailed'));
     }
-
-    const result = await bridge.play(id);
-
-    if (!result?.ok) {
-      throw new Error(result?.error || t('launchFailed'));
+    const result=await bridge.play(id);
+    if(!result?.ok)throw new Error(result?.error||t('launchFailed'));
+  } catch(error) {
+    const message=String(error?.message||error);
+    if(gameNotice?.id!==id || gameNotice.error!==message) {
+      gameNotice={id,error:message};toast(`${gameName(id)}: ${errorText(error)}`,'error');
     }
-
-  } catch (error) {
-    activeGameId = null;
-    gameState = 'idle';
-
-    $('status').classList.add('bad');
-
-    $('status-text').textContent = errorText(error);
-    $('progress-bar').hidden = true;
-
-    toast(errorText(error), 'error');
-
-    updatePlayButtons();
+  } finally {
+    if(localLaunchId===id)localLaunchId=null;
+    await restoreGames(); updatePlayButtons();
   }
 }
-
-bridge.onProgress(data => {
-  if (!activeGameId) return;
-
-  const percent = Math.max(
-    0,
-    Math.min(100, Number(data.percent) || 0)
-  );
-
-  $('status').hidden = false;
-
-  $('status-text').textContent =
-    `${t('downloading')} ${data.type || t('files')} · ${percent}%`;
-
-  $('progress-fill').style.width = percent + '%';
+bridge.onProgress(data=>{
+  const g=gameStates.get(data?.id);
+  if(!g || g.state!=='downloading')return;
+  gameRevision++;g.percent=Math.max(0,Math.min(100,Number(data.percent)||0));g.type=data.type;renderGameStatus();
 });
-
-bridge.onState(async state => {
-  gameState = state;
-
-  if (state === 'downloading') {
-    $('status').hidden = false;
-    $('status').classList.remove('bad');
-
-    $('status-text').textContent = t('preparing');
-    $('progress-bar').hidden = false;
-  }
-
-  if (state === 'running') {
-    $('status-text').textContent = t('gameRunning');
-    $('progress-bar').hidden = true;
-  }
-
-  if (state === 'closed') {
-    activeGameId = null;
-    gameState = 'idle';
-
-    $('status').hidden = true;
-
-    await refreshPacks();
-  }
-
-  if (state === 'crashed') {
-    activeGameId = null;
-
-    $('status').hidden = false;
-    $('status').classList.add('bad');
-
-    $('status-text').textContent = t('gameCrashed');
-    $('progress-bar').hidden = true;
-
-    await refreshPacks();
-  }
-
-  updatePlayButtons();
+bridge.onState(snapshot=>{
+  gameRevision++;
+  if(snapshot?.state==='crashed')gameNotice={id:snapshot.id,error:t('gameCrashed')};
+  applyGameSnapshot(snapshot);
+  if(['closed','crashed'].includes(snapshot?.state))refreshPacks().catch(console.error);
 });
-
-bridge.onError(error => {
-  $('status').hidden = false;
-  $('status').classList.add('bad');
-
-  $('status-text').textContent = errorText(error);
-  $('progress-bar').hidden = true;
-
-  toast(errorText(error), 'error');
+bridge.onError(data=>{
+  const id=data?.id,error=String(data?.error||t('launchFailed'));
+  gameNotice={id,error};renderGameStatus();toast(`${gameName(id)}: ${errorText(error)}`,'error');
 });
-
-// ========================================
-// PLAYTIME
-// ========================================
-
-bridge.onPacksChanged(() => {
-  refreshPacks().catch(console.error);
-});
-
-setInterval(async () => {
-  if (gameState === 'running') {
-    await refreshPacks();
-  }
-}, 30000);
+bridge.onPacksChanged(()=>{refreshPacks().catch(console.error);});
+setInterval(()=>{if(gameStates.size)refreshPacks().catch(console.error);},30000);
 
 // ========================================
 // STARTUP
@@ -3841,8 +3843,18 @@ function openPackMenu(pack) {
   actionDialog(pack.name,(panel,close,button)=>{
     const actions=[ [t(pack.pinned?'unpin':'pin'),async()=>{await bridge.pinPack(pack.id);await refreshPacks();}], [t('packSettings'),()=>openPackSettings(pack.id)], [t('duplicate'),()=>duplicateDialog(pack)], [t('mpExport'),()=>mpExport(pack)], [language==='cs'?'Otevřít složku':'Open folder',()=>bridge.openFolder(pack.id)] ];
     for(const [label,fn] of actions){const b=button(label,async()=>{close();try{await fn();}catch(e){toast(errorText(e),'error');}});b.style.cssText='display:block;width:100%;margin-bottom:8px;text-align:left';if(label===t('unpin') && pack.pinned){b.classList.add('pin-active');b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3l5 5-4 2-3 5-5-5 5-3 2-4zM9 15l-6 6"/></svg>');const mark=document.createElement('span');mark.textContent='✓';mark.style.float='right';b.append(mark);}panel.append(b);}
-    panel.append(button(t('cancel'),close));
+    const del=button(t('deletePack'),()=>{close();quickDeletePack(pack.id);});
+    del.classList.add('wax-delete-menu');del.style.cssText='display:block;width:100%;margin-bottom:8px;text-align:left';
+    del.disabled=!!(gameStates.size||localLaunchId||preparingGameId);panel.append(del,button(t('cancel'),close));
   });
+}
+let quickDeleting=false;
+async function quickDeletePack(id){
+  if(quickDeleting||!getPack(id))return;
+  if(gameStates.size||localLaunchId||preparingGameId){toast(t('closeGame'),'error');return;}
+  quickDeleting=true;
+  try{if(!await confirmPackDeletion(id))return;const r=await bridge.deletePack(id);if(r?.cancelled)return;if(!r?.ok)throw Error(r?.error||t('unknownError'));if(currentPackId===id)currentPackId=null;await refreshPacks();}
+  catch(e){toast(errorText(e),'error');}finally{quickDeleting=false;}
 }
 function duplicateDialog(pack){
   actionDialog(t('duplicate'),(panel,close,button)=>{
@@ -3851,21 +3863,23 @@ function duplicateDialog(pack){
     const row=document.createElement('div');row.className='dialog-actions';const submit=button(t('duplicate'),async()=>{submit.disabled=true;try{const r=await bridge.duplicatePack(pack.id,check.checked,name.value);if(!r.ok)throw Error(r.error);close();await refreshPacks();}catch(e){toast(errorText(e),'error');submit.disabled=false;}},true);row.append(button(t('cancel'),close),submit);panel.append(row);
   });
 }
-let stopPending=false;
+const stopPending=new Set();
 async function stopGame(id){
-  if(stopPending)return;
-  const perform=async(skip)=>{if(activeGameId!==id||gameState!=='running')return;stopPending=true;try{const r=await bridge.stop(id);if(!r.ok)throw Error(r.error);if(skip){localStorage.setItem('skip-stop-warning','1');$('stop-warning').checked=false;}}catch(e){toast(errorText(e),'error');}finally{stopPending=false;}};
+  if(stopPending.has(id))return;
+  const perform=async(skip)=>{if(gameStates.get(id)?.state!=='running'||stopPending.has(id))return;stopPending.add(id);try{const r=await bridge.stop(id);if(!r.ok)throw Error(r.error);if(skip){localStorage.setItem('skip-stop-warning','1');$('stop-warning').checked=false;}}catch(e){toast(errorText(e),'error');}finally{stopPending.delete(id);}};
   if(localStorage.getItem('skip-stop-warning')==='1')return perform(false);
-  actionDialog(t('stopTitle'),(panel,close,button)=>{const p=document.createElement('p');p.textContent=t('stopDetail');panel.append(p);const label=document.createElement('label');const check=document.createElement('input');check.type='checkbox';label.append(check,' '+t('skipStop'));panel.append(label);const row=document.createElement('div');row.className='dialog-actions';const stop=button(t('stop'),()=>{close();perform(check.checked);},true);stop.style.background='var(--danger)';row.append(button(t('cancel'),close),stop);panel.append(row);});
+  actionDialog(t('stopTitle')+' — '+gameName(id),(panel,close,button)=>{const p=document.createElement('p');p.textContent=t('stopDetail');panel.append(p);const label=document.createElement('label');const check=document.createElement('input');check.type='checkbox';label.append(check,' '+t('skipStop'));panel.append(label);const row=document.createElement('div');row.className='dialog-actions';const stop=button(t('stop'),()=>{close();perform(check.checked);},true);stop.style.background='var(--danger)';row.append(button(t('cancel'),close),stop);panel.append(row);});
 }
 $('stop-warning').checked=localStorage.getItem('skip-stop-warning')!=='1';
 $('stop-warning').onchange=()=>localStorage.setItem('skip-stop-warning',$('stop-warning').checked?'0':'1');
 
 // Community 1.5.0
-const COMMUNITY_VERSION = "1.5.0";
+const COMMUNITY_VERSION = "1.7.0";
 Object.assign(translations.en,{"launcherVersion": "Launcher version", "unofficialLauncher": "Independent Minecraft Java Edition launcher. Not affiliated with Mojang or Microsoft.", "changelog": "Changelog", "whatsNew": "What’s new", "communityClose": "Close", "communityContinue": "Continue", "communitySoon": "Coming soon", "communitySupportText": "Financial support is not available yet. Thank you for your interest in supporting development!", "communityFree": "No payments are available through the launcher at this time.", "communityNewIntro": "Here’s what’s new in this version.", "communityHistoryIntro": "Release notes for recent launcher updates.", "communityFeedbackError": "Could not open the feedback form."});
 Object.assign(translations.cs,{"launcherVersion": "Verze launcheru", "unofficialLauncher": "Nezávislý launcher pro Minecraft Java Edition. Není spojený s Mojangem ani Microsoftem.", "changelog": "Historie změn", "whatsNew": "Co je nového", "communityClose": "Zavřít", "communityContinue": "Pokračovat", "communitySoon": "Již brzy", "communitySupportText": "Finanční podpora zatím není dostupná. Díky za zájem podpořit vývoj!", "communityFree": "Launcher momentálně nepřijímá žádné platby.", "communityNewIntro": "Přehled novinek v této verzi.", "communityHistoryIntro": "Přehled změn v posledních aktualizacích launcheru.", "communityFeedbackError": "Formulář zpětné vazby se nepodařilo otevřít."});
 const COMMUNITY_RELEASES = [
+  ["1.7.0", "WaxCore Update", "Aktualizace WaxCore", ["Built-in third-person nametag with Wax signature for Fabric 1.21.11.", "Live skin preview and persistent WaxCore switch.", "Dedicated News page, improved update status and quick modpack deletion.", "Live content search while typing."], ["Vestavěná jmenovka s Wax podpisem pro Fabric 1.21.11.", "Živý náhled skinu a uložený přepínač WaxCore.", "Samostatné novinky, lepší stav aktualizací a rychlé mazání modpacků.", "Živé vyhledávání obsahu při psaní."]],
+  ["1.6.0", "Distribution", "Distribuce", ["WaxLauncher branding and Windows installer.", "Update checks and user-confirmed installation from GitHub Releases.", "Run multiple different modpacks at the same time, with independent Stop controls and playtime."], ["Vlastní logo WaxLauncher a instalátor pro Windows.", "Kontrola aktualizací a instalace po potvrzení z GitHub Releases.", "Více různých modpacků současně, se samostatným zastavením a měřením času."]],
   [
     "1.5.0",
     "Community & Polish",
@@ -3991,10 +4005,48 @@ function showCommunityReleases(latestOnly=false){communityDialog(t(latestOnly?'w
 $('launcher-version').textContent=COMMUNITY_VERSION;
 $('support-btn').onclick=showSupport;
 $('feedback-btn').onclick=async()=>{const b=$('feedback-btn');b.disabled=true;try{const r=await bridge.community('feedback');if(!r?.ok)throw Error(t('communityFeedbackError'));}catch(e){toast(t('communityFeedbackError'),'error');}finally{b.disabled=false;}};
-$('changelog-btn').onclick=()=>showCommunityReleases(false);
-$('whats-new-btn').onclick=()=>showCommunityReleases(true);
+
 function showCommunityOnStartup(){if(localStorage.getItem(communitySeenKey)!==COMMUNITY_VERSION)showCommunityReleases(true);}
-// End Community 1.5.0
+
+Object.assign(translations.en,{updateCheck:'Check for updates',updateDownload:'Download update',updateInstall:'Restart and install',updateDev:'Updates are available in the installed application only.',updateChecking:'Checking for updates…',updateAvailable:'Update available',updateCurrent:'You are up to date.',updateDownloading:'Downloading…',updateReady:'Ready to install',updateError:'Update check or download failed.',updateBusy:'Close Minecraft and wait for ongoing installations.',updateInstalling:'Restarting…',updateIdle:'',updateConfirm:'Install update?',updateConfirmText:'WaxLauncher will restart. Close Minecraft first.'});
+Object.assign(translations.cs,{updateCheck:'Zkontrolovat aktualizace',updateDownload:'Stáhnout aktualizaci',updateInstall:'Restartovat a nainstalovat',updateDev:'Aktualizace jsou dostupné pouze v nainstalované aplikaci.',updateChecking:'Kontrola aktualizací…',updateAvailable:'Dostupná aktualizace',updateCurrent:'Máš aktuální verzi.',updateDownloading:'Stahování…',updateReady:'Připraveno k instalaci',updateError:'Kontrola nebo stažení aktualizace selhaly.',updateBusy:'Ukonči Minecraft a počkej na dokončení instalací.',updateInstalling:'Restartování…',updateIdle:'',updateConfirm:'Nainstalovat aktualizaci?',updateConfirmText:'WaxLauncher se restartuje. Nejdřív ukonči Minecraft.'});
+Object.assign(translations.en,{updateNotes:'What’s new',updateNoNotes:'No release notes were provided.',updateNotesHint:'See what changed before installing.',updateNotesTitle:'Release notes'});
+Object.assign(translations.cs,{updateNotes:'Co je nového',updateNoNotes:'K této verzi nebyl přidán seznam změn.',updateNotesHint:'Prohlédni si změny před instalací.',updateNotesTitle:'Poznámky k vydání'});
+let waxUpdate={phase:'idle'}, waxUpdateAction=false, waxNotified='';
+function renderWaxUpdate(){
+  const b=$('update-button'), s=$('update-status');
+  const phase=waxUpdate.phase;
+  const labels={dev:'updateDev',checking:'updateChecking',available:'updateAvailable',current:'updateCurrent',downloading:'updateDownloading',ready:'updateReady',error:'updateError',installing:'updateInstalling',idle:'updateIdle'};
+  b.dataset.i18n=phase==='available'?'updateDownload':phase==='ready'?'updateInstall':'updateCheck';
+  b.textContent=t(b.dataset.i18n);
+  b.disabled=waxUpdateAction||['dev','checking','downloading','installing'].includes(phase);
+  s.textContent=t(labels[phase]||'updateIdle')+(['available','ready'].includes(phase)&&waxUpdate.version?' · v'+waxUpdate.version:'')+(phase==='downloading'?' '+Math.round(waxUpdate.percent||0)+' %':'');
+  s.style.color=phase==='available'?'var(--danger)':phase==='current'||phase==='ready'?'var(--ok)':phase==='error'?'#d99a32':'var(--muted)';
+  s.title=phase==='error'?(waxUpdate.error||''):'';
+  const banner=$('wax-update-banner'), action=$('wax-update-action'), details=$('wax-update-notes');
+  banner.hidden=!['available','downloading','ready','installing'].includes(phase);
+  $('wax-update-title').textContent=t(labels[phase]||'updateIdle')+(waxUpdate.version?' · v'+waxUpdate.version:'');
+  $('wax-update-description').textContent=phase==='downloading'?Math.round(waxUpdate.percent||0)+' %':t('updateNotesHint');
+  details.textContent=t('updateNotes');
+  action.textContent=phase==='downloading'?t('updateDownloading'):phase==='installing'?t('updateInstalling'):t(phase==='ready'?'updateInstall':'updateDownload');
+  action.disabled=waxUpdateAction||!['available','ready'].includes(phase);
+  details.disabled=phase==='installing';
+}
+function acceptWaxUpdate(state){if(!state)return;waxUpdate=state;renderWaxUpdate();if(state.phase==='available'&&waxNotified!==state.version){waxNotified=state.version;toast(t('updateAvailable')+' · v'+state.version);updateNewsDot();if(currentPage==='news')renderNews();}}
+async function waxUpdateRun(fn){if(waxUpdateAction)return;waxUpdateAction=true;renderWaxUpdate();try{const r=await fn();if(r?.state)acceptWaxUpdate(r.state);if(!r?.ok&&r?.busy)toast(t('updateBusy'),'error');else if(!r?.ok&&(!r?.state||r.state.phase!=='error'))toast(t('updateError'),'error');}catch(e){toast(t('updateError'),'error');}finally{waxUpdateAction=false;renderWaxUpdate();}}
+$('update-button').onclick=()=>{if(waxUpdate.phase==='ready'){actionDialog(t('updateConfirm'),(panel,close,button)=>{const p=document.createElement('p');p.textContent=t('updateConfirmText');const row=document.createElement('div');row.className='dialog-actions';row.append(button(t('cancel'),close),button(t('updateInstall'),()=>{close();waxUpdateRun(()=>bridge.updateInstall());},true));panel.append(p,row);});}else waxUpdateRun(()=>waxUpdate.phase==='available'?bridge.updateDownload():bridge.updateCheck());};
+$('wax-update-action').onclick=()=>$('update-button').click();
+$('wax-update-notes').onclick=()=>communityDialog(t('updateNotesTitle')+' · v'+waxUpdate.version,(panel,close,button)=>{
+  const notes=document.createElement('pre');notes.className='wax-release-notes';
+  notes.textContent=waxUpdate.releaseNotes||t('updateNoNotes');
+  const card=document.createElement('section');card.className='community-release';card.append(notes);panel.append(card);
+  const row=document.createElement('div');row.className='dialog-actions';row.append(button(t('communityClose')));panel.append(row);
+});
+bridge.onUpdateStatus(acceptWaxUpdate);
+bridge.updateStatus().then(acceptWaxUpdate).catch(()=>{});
+document.addEventListener('launcher-language',renderWaxUpdate);
+
+// End Community
 
 
 // Discover and portable modpacks. All remote strings are rendered as text.
@@ -4013,11 +4065,66 @@ function mpExport(item){if(mpBusy)return;actionDialog(t('mpExport'),(panel,close
 $('nav-discover').onclick=()=>{showPage('discover');if(!mpLoaded)mpSearch();};$('mp-search').onclick=()=>mpSearch();$('mp-query').onkeydown=e=>{if(e.key==='Enter')mpSearch();};for(const id of ['mp-sort','mp-loader','mp-mc'])$(id).onchange=()=>mpSearch();$('mp-prev').onclick=()=>{mpOffset=Math.max(0,mpOffset-20);mpSearch(false);};$('mp-next').onclick=()=>{mpOffset+=20;mpSearch(false);};$('mp-import').onclick=mpImport;$('library-import').onclick=mpImport;
 bridge.onModpackProgress(d=>{const p=$('mp-progress');p.hidden=false;const label=d.stage==='exporting'?t('mpExporting'):d.stage==='downloading'?t('mpDownloading'):t('mpInstalling');$('mp-progress-text').textContent=label+(d.total?` · ${d.done}/${d.total}`:'')+(d.file?' · '+d.file:'');const bar=$('mp-bar');if(d.total){bar.max=d.total;bar.value=d.done;}else bar.removeAttribute('value');});document.addEventListener('launcher-language',()=>{if(mpLoaded)mpRender();});
 
+// WaxCore UI and News — development phase, no game mod shipped yet.
+Object.assign(translations.en,{waxcore:'WaxCore',news:'News',coreDesc:'Built-in WaxLauncher features',corePreviewVersion:'v1.0.0',coreRefresh:'Refresh skin',corePreviewHint:'Preview of your current skin and nametag.',coreNametag:'Custom Nametag',coreNametagDesc:'Show your username and Wax signature in third-person view.',corePending:'Applies on the next launch of a compatible modpack (Fabric Loader 0.18.4 or newer).',coreSupported:'Supported',coreMissing:'WaxCore JAR missing',coreWarning:'WaxCore could not be loaded. Minecraft will start without it.',coreCompatibility:'Version compatibility',coreTesting:'In development',coreOther:'Other versions / loaders',coreUnsupported:'Not supported',coreEnabled:'Enabled',coreDisabled:'Disabled',coreSignIn:'Sign in to preview your current skin.',coreLoading:'Loading skin…',coreSkinError:'Could not load the current skin. Try refreshing later.',newsRefresh:'Refresh news',newsLoading:'Loading releases…',newsOffline:'Could not load online releases. Showing local history.',newsPreview:'Development preview · not released',newsInstalled:'Installed',newsAvailable:'Update available',newsCore:'WaxCore page and nametag preview (in development)',newsUI:'Dedicated News page, improved update status and quick modpack deletion.',updateError:'Could not check or download updates. Try again.'});
+Object.assign(translations.cs,{waxcore:'WaxCore',news:'Novinky',coreDesc:'Vestavěné funkce WaxLauncheru',corePreviewVersion:'v1.0.0',coreRefresh:'Obnovit skin',corePreviewHint:'Náhled aktuálního skinu a jmenovky.',coreNametag:'Vlastní jmenovka',coreNametagDesc:'Zobraz jméno a Wax podpis v pohledu třetí osoby.',corePending:'Platí při dalším spuštění kompatibilního modpacku (Fabric Loader 0.18.4 nebo novější).',coreSupported:'Podporováno',coreMissing:'Chybí WaxCore JAR',coreWarning:'WaxCore se nepodařilo načíst. Minecraft se spustí bez něj.',coreCompatibility:'Podporované verze',coreTesting:'Ve vývoji',coreOther:'Ostatní verze a loadery',coreUnsupported:'Nepodporováno',coreEnabled:'Zapnuto',coreDisabled:'Vypnuto',coreSignIn:'Přihlas se pro náhled aktuálního skinu.',coreLoading:'Načítání skinu…',coreSkinError:'Aktuální skin se nepodařilo načíst. Zkus to později.',newsRefresh:'Obnovit novinky',newsLoading:'Načítání vydání…',newsOffline:'Online novinky nejsou dostupné. Zobrazuji místní historii.',newsPreview:'Vývojový náhled · dosud nevydáno',newsInstalled:'Nainstalováno',newsAvailable:'Dostupná aktualizace',newsCore:'Stránka WaxCore a náhled jmenovky (ve vývoji)',newsUI:'Samostatné novinky, lepší stav aktualizací a rychlé mazání modpacků.',updateError:'Aktualizace se nepodařilo zkontrolovat nebo stáhnout. Zkus to znovu.'});
+let coreAvailable=false,coreEnabled=true,coreViewer=null,coreSkin=null,coreRequest=0,coreLoading=false,coreError=false,coreLoaded=false,coreSave=true;
+const coreCanvas=$('wax-preview-canvas');
+function renderCore(){
+  const compat=$('wax-core-compat');compat.dataset.i18n=coreAvailable?'coreSupported':'coreMissing';compat.textContent=t(compat.dataset.i18n);compat.style.color=coreAvailable?'var(--ok)':'var(--danger)';
+  const toggle=$('wax-core-toggle');toggle.setAttribute('aria-checked',String(coreEnabled));toggle.disabled=coreSave||!coreAvailable;
+  const state=$('wax-core-state');state.textContent=t(coreEnabled?'coreEnabled':'coreDisabled');state.style.color=coreEnabled?'var(--ok)':'var(--muted)';
+  $('wax-preview-name').textContent=profile?.name||'';$('wax-preview-tag').hidden=!(coreEnabled&&coreLoaded&&profile);
+  coreCanvas.hidden=!coreLoaded;$('wax-preview-refresh').disabled=!profile||coreLoading;
+  $('wax-preview-message').textContent=!profile?t('coreSignIn'):coreLoading?t('coreLoading'):coreError?t('coreSkinError'):'';
+}
+function clearCoreSkin(){coreRequest++;coreSkin=null;coreLoaded=false;coreLoading=false;coreError=false;if(coreViewer){coreViewer.dispose();coreViewer=null;}renderCore();}
+async function useCoreSkin(data){
+  if(!profile||!data||String(data.id).replace(/-/g,'')!==String(profile.id).replace(/-/g,''))return;
+  const skin=data.skins?.find(x=>x.state==='ACTIVE');if(!skin?.url)return;
+  if(coreLoaded&&coreSkin?.skins?.find(x=>x.state==='ACTIVE')?.url===skin.url&&!coreLoading)return;
+  coreSkin=data;
+  if(currentPage!=='waxcore')return;
+  const req=++coreRequest;coreLoading=true;coreError=false;renderCore();
+  try{if(!coreViewer){coreViewer=new window.skinview3d.SkinViewer({canvas:coreCanvas,width:300,height:280});coreViewer.fov=45;coreViewer.zoom=0.85;coreViewer.controls.enableRotate=false;coreViewer.controls.enableZoom=false;coreViewer.controls.enablePan=false;}
+    await coreViewer.loadSkin(skin.url,{model:String(skin.variant).toLowerCase()==='slim'?'slim':'default'});
+    if(req!==coreRequest)return;coreLoaded=true;
+  }catch(e){if(req===coreRequest){coreError=true;coreLoaded=false;console.warn('WaxCore preview',e);}}
+  finally{if(req===coreRequest){coreLoading=false;renderCore();}}
+}
+async function openWaxCore(force=false){
+  renderCore();if(!profile||coreLoading)return;if(coreSkin&&!force){if(!coreLoaded)await useCoreSkin(coreSkin);return;}
+  const req=++coreRequest, id=profile.id;coreLoading=true;coreError=false;renderCore();
+  try{const r=await bridge.skinProfile();if(req!==coreRequest||profile?.id!==id)return;if(!r?.ok||!r.profile?.skins?.some(x=>x.state==='ACTIVE'))throw Error(r?.error||'No skin');await useCoreSkin(r.profile);}
+  catch(e){if(req===coreRequest){coreError=true;coreLoaded=false;}}
+  finally{if(req===coreRequest){coreLoading=false;renderCore();}}
+}
+$('wax-preview-refresh').onclick=()=>openWaxCore(true);
+$('wax-core-toggle').onclick=async()=>{if(coreSave)return;coreSave=true;renderCore();try{const r=await bridge.waxCoreSet(!coreEnabled);if(!r?.ok)throw Error(r?.error||t('unknownError'));coreEnabled=r.enabled;coreAvailable=r.available===true;}catch(e){toast(errorText(e),'error');}finally{coreSave=false;renderCore();}};
+bridge.waxCoreGet().then(r=>{if(r?.ok){coreEnabled=r.enabled;coreAvailable=r.available===true;}}).catch(console.warn).finally(()=>{coreSave=false;renderCore();});
+bridge.onWaxCoreWarning(d=>{console.warn('WaxCore:',d.error);toast(t('coreWarning')+' '+d.error,'error');});
+document.addEventListener('wax-account-changed',()=>{clearCoreSkin();if(currentPage==='waxcore'&&profile)openWaxCore();});
+document.addEventListener('wax-skin-profile',e=>{useCoreSkin(e.detail);});
+let newsRemote=[],newsBusy=false,newsFetched=false,newsFailed=false;
+function updateNewsDot(){const latest=waxUpdate.phase==='available'||waxUpdate.phase==='ready'?waxUpdate.version:newsRemote[0]?.version||COMMUNITY_VERSION;$('news-dot').hidden=currentPage==='news'||localStorage.getItem('wax-news-seen')===latest;}
+function markNews(){const latest=waxUpdate.phase==='available'||waxUpdate.phase==='ready'?waxUpdate.version:newsRemote[0]?.version||COMMUNITY_VERSION;localStorage.setItem('wax-news-seen',latest);updateNewsDot();}
+function renderNews(){
+ const list=$('news-list');list.replaceChildren();$('news-status').textContent=newsBusy?t('newsLoading'):newsFailed?t('newsOffline'):'';$('news-refresh').disabled=newsBusy;
+ function card(version,title,body,label){const el=document.createElement('section');el.className='setting-card';const h=document.createElement('h3');h.textContent='v'+version+' · '+title;el.append(h);if(label){const p=document.createElement('p');p.className='small-text';p.style.color='var(--accent)';p.textContent=label;el.append(p);}const p=document.createElement('div');p.className='wax-news-body';for(const line of body.split('\n')){const h=line.match(/^#{1,6}\s+(.+)$/);const item=document.createElement(h?'h4':'div');item.textContent=h?h[1]:line.replace(/^[-*] /,'• ');if(h)item.style.margin='10px 0 4px';else if(!line)item.style.minHeight='8px';p.append(item);}el.append(p);list.append(el);}
+
+ const seen=new Set();if(!newsRemote.some(r=>r.version===COMMUNITY_VERSION)){const local=COMMUNITY_RELEASES.find(x=>x[0]===COMMUNITY_VERSION);if(local){const [v,en,cs,itemsEn,itemsCs]=local;seen.add(v);card(v,language==='cs'?cs:en,(language==='cs'?itemsCs:itemsEn).map(x=>'• '+x).join('\n'),t('newsInstalled'));}}for(const r of newsRemote){seen.add(r.version);card(r.version,r.title,r.body||t('updateNoNotes'),r.version===COMMUNITY_VERSION?t('newsInstalled'):r.version===waxUpdate.version?t('newsAvailable'):'');}
+ if(waxUpdate.version&&!seen.has(waxUpdate.version)&&['available','ready'].includes(waxUpdate.phase)){seen.add(waxUpdate.version);card(waxUpdate.version,t('newsAvailable'),waxUpdate.releaseNotes||t('updateNoNotes'),t('newsAvailable'));}
+ for(const [v,en,cs,itemsEn,itemsCs] of COMMUNITY_RELEASES){if(!seen.has(v))card(v,language==='cs'?cs:en,(language==='cs'?itemsCs:itemsEn).map(x=>'• '+x).join('\n'),v===COMMUNITY_VERSION?t('newsInstalled'):'');}
+ if(currentPage==='news')markNews();else updateNewsDot();
+}
+async function openNews(force=false){if(newsBusy)return;renderNews();if(newsFetched&&!force)return;newsBusy=true;renderNews();try{const r=await bridge.newsList(force);if(!r?.ok)throw Error(r?.error||'News unavailable');newsRemote=r.releases||[];newsFetched=true;newsFailed=false;}catch(e){newsFailed=true;}finally{newsBusy=false;renderNews();}}
+$('news-refresh').onclick=()=>openNews(true);
+document.addEventListener('launcher-language',()=>{renderCore();renderNews();});
 async function init() {
   applyLanguage();
 
   try {
-    await Promise.all([refreshPacks(), restoreAccount()]);
+    await Promise.all([refreshPacks(), restoreAccount(), restoreGames()]);
   } finally {
     showCommunityOnStartup();
   }
@@ -4034,6 +4141,7 @@ const appearance = window.installAppearance({
   iconHTML
 });
 
+const sidebar=document.querySelector('aside');sidebar.insertBefore($('nav-waxcore'),$('nav-settings'));sidebar.insertBefore($('nav-news'),$('nav-settings'));
 const packObserver = new MutationObserver(() => {
   appearance.renderSidebar();
 });

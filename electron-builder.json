@@ -1,0 +1,58 @@
+{
+  "appId": "io.github.waxdy16.waxlauncher",
+  "productName": "WaxLauncher",
+  "directories": {
+    "output": "dist"
+  },
+  "files": [
+    "main.js",
+    "preload.js",
+    "index.html",
+    "appearance.js",
+    "skins.js",
+    "mrpack.js",
+    "neoforge.js",
+    "updater.js",
+    "assets/**/*",
+    "!assets/waxcore/**/*",
+    "package.json"
+  ],
+  "asar": true,
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "icon": "assets/icon.ico",
+    "artifactName": "WaxLauncher-Setup-${version}.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "deleteAppDataOnUninstall": false,
+    "installerIcon": "assets/icon.ico",
+    "uninstallerIcon": "assets/icon.ico"
+  },
+  "publish": {
+    "provider": "github",
+    "owner": "Waxdy16",
+    "repo": "launcher-releases",
+    "private": false
+  },
+  "extraResources": [
+    {
+      "from": "assets/waxcore",
+      "to": "assets/waxcore",
+      "filter": [
+        "waxcore-fabric-1.21.11-1.0.0.jar"
+      ]
+    }
+  ]
+}

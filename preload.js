@@ -1,9 +1,18 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
+  waxCoreGet: () => ipcRenderer.invoke('waxcore:get'),
+  waxCoreSet: enabled => ipcRenderer.invoke('waxcore:set',enabled),
+  newsList: force => ipcRenderer.invoke('news:list',force),
+  updateStatus: () => ipcRenderer.invoke('update:status'),
+  updateCheck: () => ipcRenderer.invoke('update:check'),
+  updateDownload: () => ipcRenderer.invoke('update:download'),
+  updateInstall: () => ipcRenderer.invoke('update:install'),
+  onUpdateStatus: cb => ipcRenderer.on('update:state', (e,d) => cb(d)),
   login: () => ipcRenderer.invoke('auth:login'),
   restore: () => ipcRenderer.invoke('auth:restore'),
   logout: () => ipcRenderer.invoke('auth:logout'),
   switchAccount: (id) => ipcRenderer.invoke('auth:switch',id),
+  gameStatus: () => ipcRenderer.invoke('game:status'),
   play: (id) => ipcRenderer.invoke('game:play',id),
   stop: id => ipcRenderer.invoke('game:stop',id),
   pinPack: id => ipcRenderer.invoke('packs:pin',id),
@@ -44,5 +53,6 @@ contextBridge.exposeInMainWorld('api', {
   onProgress: cb => ipcRenderer.on('game:progress', (e,d) => cb(d)),
   onState: cb => ipcRenderer.on('game:state', (e,d) => cb(d)),
   onError: cb => ipcRenderer.on('game:error', (e,d) => cb(d)),
+  onWaxCoreWarning: cb => ipcRenderer.on('waxcore:warning', (e,d) => cb(d)),
   onPacksChanged: cb => ipcRenderer.on('packs:changed', (e,d) => cb(d)),
 });

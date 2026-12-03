@@ -1,10 +1,11 @@
 {
   "name": "launcher",
-  "version": "1.5.0",
+  "version": "1.7.0",
   "description": "Custom Minecraft Java Edition Launcher",
   "main": "main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "dist": "electron-builder --config electron-builder.json --win --x64 --publish never"
   },
   "keywords": [
     "minecraft",
@@ -16,9 +17,14 @@
   "type": "commonjs",
   "private": true,
   "dependencies": {
-    "electron": "^45.5.0",
+    "electron-updater": "^6.8.11",
     "minecraft-launcher-core": "^3.18.2",
     "msmc": "^5.0.5",
     "skinview3d": "^3.0.0"
-  }
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "productName": "WaxLauncher"
 }

@@ -499,6 +499,7 @@ window.installAppearance = function ({
 
     async function previewProfile() {
         if (!profile) return;
+        document.dispatchEvent(new CustomEvent("wax-skin-profile",{detail:profile}));
 
         const skin = profile.skins?.find(
             item => item.state === 'ACTIVE'
@@ -749,6 +750,7 @@ window.installAppearance = function ({
         });
     }
     function rememberActiveSkin(accountProfile) {
+        if(accountProfile) document.dispatchEvent(new CustomEvent("wax-skin-profile",{detail:accountProfile}));
         const task = captureQueue.then(async () => {
             const active = accountProfile?.skins?.find(s => s.state === 'ACTIVE');
             if (!active?.url) { activeSavedId = null; return; }

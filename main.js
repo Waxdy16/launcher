@@ -46,6 +46,12 @@ const TYPES = {
   }
 };
 
+// Keep the original application data directory when changing the display name.
+const legacyData = path.join(app.getPath('appData'), 'launcher');
+fs.mkdirSync(legacyData, { recursive: true });
+app.setPath('userData', legacyData);
+app.setPath('sessionData', legacyData);
+if (process.platform === 'win32') app.setAppUserModelId('io.github.waxdy16.waxlauncher');
 const userData = app.getPath('userData');
 const gameRoot = path.join(userData, 'minecraft');
 const dbPath = path.join(userData, 'instances.json');
@@ -58,10 +64,21 @@ let mainWindow = null;
 let account = null;
 let accounts = [];
 let selected = null;
-let running = false;
-let gameProcess = null;
-let gameId = null;
-let stopRequested = false;
+// One child process per instance; serialize preparation of shared libraries.
+const games = new Map();
+let preparingId = null;
+function anyGames() { return games.size > 0 || preparingId !== null; }
+function gameSnapshot() {
+  return { preparingId, games: [...games.values()].map(g => ({id:g.id, state:g.state, percent:g.percent, type:g.type})) };
+}
+function publishGames(id, state) { send('game:state', { ...gameSnapshot(), id, state }); }
+function gameProgress(id, data) {
+  const g=games.get(id); if(!g || g.state !== 'downloading') return;
+  g.percent = Math.max(0, Math.min(100, Number(data.percent)||0));
+  g.type = String(data.type || '');
+  send('game:progress', {id, percent:g.percent, type:g.type});
+}
+ipcMain.handle('game:status', () => gameSnapshot());
 let deletingPack = false;
 let contentBusy = 0;
 let manifest = null;
@@ -74,6 +91,10 @@ let manifestTime = 0;
 function contentHandle(channel, handler) {
   ipcMain.handle(channel, async (...args) => {
     if (deletingPack) return {ok:false,error:'Modpack deletion in progress'};
+    if (['content:install','content:update','content:toggle','content:remove'].includes(channel)) {
+      const id = channel === 'content:install' ? args[2] : args[1];
+      if (games.has(id)) return {ok:false,error:'instance-running'};
+    }
     contentBusy++;
     try { return await handler(...args); } finally { contentBusy--; }
   });
@@ -280,7 +301,7 @@ ipcMain.handle('packs:pin', (event, id) => {
 });
 ipcMain.handle('packs:duplicate', async (event, id, worlds, name) => {
   const item = pack(id);
-  if (!item || running || deletingPack || contentBusy) return {ok:false,error:'Close Minecraft and wait for downloads.'};
+  if (!item || anyGames() || deletingPack || contentBusy) return {ok:false,error:'Close Minecraft and wait for downloads.'};
   const copy = {...item, id:crypto.randomUUID(), name:String(name || item.name + ' (copy)').trim().slice(0,80), seconds:0,lastPlayed:0,pinned:false};
   const src = instanceDir(id), dest = instanceDir(copy.id);
   deletingPack = true;
@@ -298,10 +319,13 @@ ipcMain.handle('packs:duplicate', async (event, id, worlds, name) => {
   finally {deletingPack=false;}
 });
 ipcMain.handle('game:stop', (event,id) => {
-  if (!running || gameId !== id || !gameProcess || typeof gameProcess.kill !== 'function') return {ok:false,error:'Game process is not ready'};
-  stopRequested=true;
-  try {if (!gameProcess.kill()) throw new Error('Unable to stop Minecraft');return {ok:true};}
-  catch(e){stopRequested=false;return {ok:false,error:errorMessage(e)};}
+  const g = games.get(id);
+  if (!g || g.state !== 'running' || !g.process || typeof g.process.kill !== 'function') return {ok:false,error:'Game process is not ready'};
+  g.stopRequested = true;
+  g.state = 'stopping';
+  publishGames(id, 'stopping');
+  try { if (!g.process.kill()) throw new Error('Unable to stop Minecraft'); return {ok:true}; }
+  catch(e) { if (games.get(id) === g) {g.stopRequested=false; g.state='running'; publishGames(id,'running');} return {ok:false,error:errorMessage(e)}; }
 });
 // Only the approved respondent link may be opened from the renderer.
 ipcMain.handle('community:open', async (event,key) => {
@@ -428,7 +452,7 @@ ipcMain.handle('packs:edit', (event, id, data) => {
 ipcMain.handle('packs:delete', async (event, id) => {
   const current = pack(id);
   if (!current || !/^(?:[a-f0-9-]{36}|1\.21\.11)$/i.test(id)) return {ok:false,error:'Unknown modpack'};
-  if (running || deletingPack || contentBusy) return {ok:false,error:'Wait for Minecraft and downloads to finish.'};
+  if (anyGames() || deletingPack || contentBusy) return {ok:false,error:'Wait for Minecraft and downloads to finish.'};
   deletingPack = true;
   try {
     const directory = instanceDir(id);
@@ -796,7 +820,7 @@ async function javaMajor(executable) {
 }
 
 // Shared, checksum-verified Windows Java runtime.
-async function installJava(major) {
+async function installJava(major, id) {
   if (process.platform !== 'win32' || !['x64', 'arm64'].includes(process.arch)) {
     throw new Error('Automatic Java installation is unavailable on this platform');
   }
@@ -805,7 +829,7 @@ async function installJava(major) {
   const target = path.join(root, 'bin', 'java.exe');
   if (await javaMajor(target) === major) return target;
   const url = `https://api.adoptium.net/v3/assets/latest/${major}/hotspot?architecture=${arch}&image_type=jre&os=windows&vendor=eclipse`;
-  send('game:progress', {percent: 0, type: `Java ${major}`});
+  gameProgress(id, {percent: 0, type: `Java ${major}`});
   const assets = await getJson(url);
   const pkg = assets[0]?.binary?.package;
   if (!pkg || !/^[a-f0-9]{64}$/i.test(pkg.checksum || '') || !pkg.link?.startsWith('https://github.com/adoptium/')) {
@@ -826,7 +850,7 @@ async function installJava(major) {
         hash.update(chunk);
         await file.writeFile(chunk);
         received += chunk.length;
-        if (pkg.size) send('game:progress', {percent: Math.min(95, Math.floor(received / pkg.size * 95)), type: `Java ${major}`});
+        if (pkg.size) gameProgress(id, {percent: Math.min(95, Math.floor(received / pkg.size * 95)), type: `Java ${major}`});
       }
     } finally { await file.close(); }
     if (hash.digest('hex') !== pkg.checksum.toLowerCase()) throw new Error('Java checksum mismatch');
@@ -837,7 +861,7 @@ async function installJava(major) {
     if (!source || await javaMajor(path.join(source, 'bin', 'java.exe')) !== major) throw new Error('Invalid Java runtime');
     if (fs.existsSync(root)) fs.renameSync(root, root + '-old-' + crypto.randomUUID());
     fs.renameSync(source, root);
-    send('game:progress', {percent: 100, type: `Java ${major}`});
+    gameProgress(id, {percent: 100, type: `Java ${major}`});
     return target;
   } finally { fs.rmSync(temp, {recursive: true, force: true}); }
 }
@@ -873,7 +897,7 @@ async function resolveJava(id, mc) {
   }
 
   try {
-    return await installJava(major);
+    return await installJava(major, id);
   } catch (error) {
     console.error('Automatic Java installation failed:', error);
   }
@@ -1098,205 +1122,105 @@ const neoForge = require('./neoforge.js');
 // ========================================
 
 ipcMain.handle('game:play', async (event, id) => {
-  if (!account) {
-    return {
-      ok: false,
-      error: 'not-logged-in'
-    };
-  }
-
+  if (!account) return {ok:false,error:'not-logged-in'};
   const current = pack(id);
-
-  if (!current) {
-    return {
-      ok: false,
-      error: 'unknown-modpack'
-    };
+  if (!current) return {ok:false,error:'unknown-modpack'};
+  if (games.has(id)) return {ok:false,error:'already-running'};
+  if (preparingId !== null || deletingPack || contentBusy) return {ok:false,error:'launch-busy'};
+  const launchAccount = account;
+  const g = { id, state:'downloading', percent:0, type:'', process:null, stopRequested:false };
+  games.set(id,g);
+  preparingId = id;
+  publishGames(id,'downloading');
+  let startedAt = null, playtimeTimer = null, finished = false;
+  function savePlaytime() {
+    if (startedAt === null) return;
+    const elapsed = Math.floor((Date.now() - startedAt)/1000);
+    if (elapsed <= 0) return;
+    current.seconds = (Number(current.seconds)||0) + elapsed;
+    startedAt += elapsed*1000;
+    try { persist(); send('packs:changed',{id,seconds:current.seconds}); }
+    catch (e) { console.error('Playtime save failed:',errorMessage(e)); }
   }
-
-  if (running || deletingPack) {
-    return {
-      ok: false,
-      error: 'already-running'
-    };
+  function startPlaytime() {
+    if (finished || startedAt !== null) return;
+    startedAt = Date.now();
+    current.lastPlayed = startedAt;
+    try { persist(); send('packs:changed',{id,lastPlayed:startedAt}); }
+    catch(e) { console.error('Playtime save failed:',errorMessage(e)); }
+    g.state = 'running';
+    publishGames(id,'running');
+    playtimeTimer = setInterval(savePlaytime,10000);
   }
-
-  running = true;
-  gameId = id; stopRequested = false; gameProcess = null;
-
-  send('game:state', 'downloading');
-
+  function finishPlaytime(code, forcedFailure=false) {
+    if (finished) return;
+    finished = true;
+    clearInterval(playtimeTimer);
+    savePlaytime();
+    if (games.get(id) === g) games.delete(id);
+    publishGames(id, !forcedFailure && (code === 0 || g.stopRequested) ? 'closed' : 'crashed');
+  }
   try {
-    const mc = current.version;
-    const loader = current.loader;
-
-    let custom = null;
-    let forge = null;
-
-    if (loader === 'fabric') {
-      custom = await prepareFabric(mc, current.loaderVersion);
-    }
-
-    if (loader === 'quilt') {
-      custom = await prepareQuilt(mc, current.loaderVersion);
-    }
-
-    if (loader === 'forge') {
-      forge = await prepareForge(mc, current.loaderVersion);
-    }
-
-    const javaPath = await resolveJava(id, mc);
-
-    fs.mkdirSync(instanceDir(id), {
-      recursive: true
-    });
-
-    if (loader !== 'vanilla') {
-      fs.mkdirSync(dirFor(id, 'mod'), {
-        recursive: true
-      });
-    }
-
+    const mc = current.version, loader = current.loader;
+    let custom = null, forge = null;
+    if (loader === 'fabric') custom = await prepareFabric(mc,current.loaderVersion);
+    if (loader === 'quilt') custom = await prepareQuilt(mc,current.loaderVersion);
+    if (loader === 'forge') forge = await prepareForge(mc,current.loaderVersion);
+    const javaPath = await resolveJava(id,mc);
+    fs.mkdirSync(instanceDir(id),{recursive:true});
+    if (loader !== 'vanilla') fs.mkdirSync(dirFor(id,'mod'),{recursive:true});
     const settings = readSettings(id);
-
-    applyFps(id, settings.fps);
-
+    const waxArgs = [];
+    if (loader === 'fabric' && mc === '1.21.11' && readJson(waxCoreSettingsFile,{}).enabled !== false) {
+      try {
+        const jars = await waxCoreJars(id, custom);
+        waxArgs.push('-Dfabric.addMods='+jars.join(path.delimiter), '-Dwaxlauncher.nametag=true');
+        console.log('[WaxCore] Enabled for '+id);
+      } catch (e) {
+        console.warn('[WaxCore] Launching without nametag:',errorMessage(e));
+        send('waxcore:warning',{id,error:errorMessage(e)});
+      }
+    }
+    applyFps(id,settings.fps);
     const launcher = new Client();
-
-    let startedAt = null;
-    let playtimeTimer = null;
-    let finished = false;
-
-    function savePlaytime() {
-      if (startedAt === null) return;
-      const elapsed = Math.floor((Date.now() - startedAt) / 1000);
-      if (elapsed <= 0) return;
-      current.seconds = (Number(current.seconds) || 0) + elapsed;
-      startedAt += elapsed * 1000;
-      persist();
-      console.log('[Playtime] Saved:', current.id, current.seconds, 'seconds');
-      send('packs:changed', { id: current.id, seconds: current.seconds });
-    }
-
-    function startPlaytime() {
-      if (finished || startedAt !== null) return;
-      startedAt = Date.now();
-      current.lastPlayed = startedAt;
-      persist();
-      console.log('[Playtime] Started:', current.id);
-      send('packs:changed', { id: current.id, lastPlayed: current.lastPlayed });
-      send('game:state', 'running');
-      playtimeTimer = setInterval(savePlaytime, 10000);
-    }
-
-    function finishPlaytime(code) {
-      if (finished) return;
-      finished = true;
-      clearInterval(playtimeTimer);
-      try { savePlaytime(); } finally {
-        running = false;
-        gameProcess = null; gameId = null;
-        send('game:state', code === 0 || stopRequested ? 'closed' : 'crashed');
-        stopRequested = false;
-      }
-    }
-
-    launcher.on('progress', progress => {
-      if (progress?.total) {
-        send('game:progress', {
-          percent: Math.round(
-            (progress.task / progress.total) * 100
-          ),
-          type: progress.type
-        });
-      }
-    });
-
-    launcher.on('data', data => {
-      startPlaytime();
-      console.log(String(data));
-    });
-
-    launcher.on('debug', data => {
-      console.log('[Minecraft]', data);
-    });
-
-    launcher.on('close', finishPlaytime);
-
-    const process = loader === 'neoforge' ? await neoForge.launch({
-      root: gameRoot, gameDir: instanceDir(id), mc, pinned: current.loaderVersion,
-      java: javaPath, vanilla: await getJson((await versions()).find(v=>v.id===mc).url),
-      authorization: account.mc.mclc(), ram: settings.ram,
-      progress: (percent,type)=>send('game:progress',{percent,type}),
-      onData: data=>launcher.emit('data',data), onClose: code=>launcher.emit('close',code),
-      onVersion: version=>{current.loaderVersion=version;persist();}
+    const natives = path.join(gameRoot,'natives','instances',id);
+    fs.mkdirSync(natives,{recursive:true});
+    launcher.on('progress',p=>{if(p?.total)gameProgress(id,{percent:Math.round(p.task/p.total*100),type:p.type});});
+    launcher.on('data',data=>console.log('[Minecraft '+id+']',String(data)));
+    launcher.on('close',code=>finishPlaytime(code));
+    const proc = loader === 'neoforge' ? await neoForge.launch({
+      root:gameRoot, gameDir:instanceDir(id), mc, pinned:current.loaderVersion,
+      java:javaPath, vanilla:await getJson((await versions()).find(v=>v.id===mc).url),
+      authorization:launchAccount.mc.mclc(), ram:settings.ram,
+      progress:(percent,type)=>gameProgress(id,{percent,type}),
+      onData:data=>launcher.emit('data',data), onClose:code=>launcher.emit('close',code),
+      onVersion:version=>{current.loaderVersion=version;persist();}
     }) : await launcher.launch({
-      authorization: account.mc.mclc(),
-
-      root: gameRoot,
-
-      version: {
-        number: mc,
-        type: 'release',
-        ...(custom ? { custom } : {})
-      },
-
-      javaPath,
-
-      ...(forge ? { forge } : {}),
-
-      memory: {
-        max: settings.ram + 'G',
-        min: Math.min(2, settings.ram) + 'G'
-      },
-
-      overrides: {
-        gameDirectory: instanceDir(id),
-        cwd: instanceDir(id)
-      }
+      authorization:launchAccount.mc.mclc(), root:gameRoot,
+      version:{number:mc,type:'release',...(custom?{custom}:{})}, javaPath,
+      ...(forge?{forge}:{}), memory:{max:settings.ram+'G',min:Math.min(2,settings.ram)+'G'},
+      ...(waxArgs.length?{customArgs:waxArgs}:{}),
+      overrides:{gameDirectory:instanceDir(id),cwd:instanceDir(id),natives}
     });
-
-    if (!process) {
-      if (playtimeTimer) {
-        clearInterval(playtimeTimer);
+    if (!proc) throw new Error('launch-failed');
+    if (!finished) {
+      g.process = proc;
+      if (typeof proc.once === 'function') {
+        proc.once('close',code=>finishPlaytime(code));
+        proc.once('error',e=>{send('game:error',{id,error:errorMessage(e)}); if (!proc.pid) finishPlaytime(null,true);});
       }
-
-      running = false;
-
-      send('game:state', 'crashed');
-      send('game:error', 'launch-failed');
-
-      return {
-        ok: false,
-        error: 'launch-failed'
-      };
+      if (proc.exitCode != null || proc.signalCode != null) finishPlaytime(proc.exitCode);
+      else startPlaytime();
     }
-
-    if (!finished) gameProcess = process;
-    if (typeof process.once === 'function') {
-      process.once('close', finishPlaytime);
-      if (process.exitCode != null || process.signalCode != null) {
-        finishPlaytime(process.exitCode);
-      } else {
-        startPlaytime();
-      }
-    } else {
-      startPlaytime();
-    }
-
-    return { ok: true };
-  } catch (e) {
-    running = false;
-
+    return {ok:true};
+  } catch(e) {
+    finishPlaytime(null,true);
     const message = errorMessage(e);
-
-    send('game:state', 'crashed');
-    send('game:error', message);
-
-    return {
-      ok: false,
-      error: message
-    };
+    send('game:error',{id,error:message});
+    return {ok:false,error:message};
+  } finally {
+    if (preparingId === id) preparingId = null;
+    publishGames(id,'snapshot');
   }
 });
 
@@ -1955,7 +1879,7 @@ const mrpack = require('./mrpack.js');
 function packProgress(stage,done=0,total=0,file='') { send('modpacks:progress',{stage,done,total,file}); }
 function idParam(id){if(typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(id))throw Error('Invalid Modrinth ID');return encodeURIComponent(id);}
 async function packApi(endpoint){const r=await fetch(API+endpoint,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error('Modrinth HTTP '+r.status);return r.json();}
-function mrHandler(channel,fn,exclusive=false){ipcMain.handle(channel,async(event,...args)=>{if(exclusive&&(running||deletingPack||contentBusy))return {ok:false,error:'Close Minecraft and wait for downloads.'};if(exclusive)deletingPack=true;try{return {ok:true,...await fn(...args)};}catch(e){return {ok:false,error:errorMessage(e)};}finally{if(exclusive)deletingPack=false;}});}
+function mrHandler(channel,fn,exclusive=false){ipcMain.handle(channel,async(event,...args)=>{if(exclusive&&(anyGames()||deletingPack||contentBusy))return {ok:false,error:'Close Minecraft and wait for downloads.'};if(exclusive)deletingPack=true;try{return {ok:true,...await fn(...args)};}catch(e){return {ok:false,error:errorMessage(e)};}finally{if(exclusive)deletingPack=false;}});}
 mrHandler('modpacks:search',async(query,offset,sort,loader,mc)=>{const facets=[['project_type:modpack']];if(['fabric','forge','quilt','neoforge'].includes(loader))facets.push(['categories:'+loader]);if(typeof mc==='string'&&/^[\w.\-+]{1,40}$/.test(mc))facets.push(['versions:'+mc]);const p=new URLSearchParams({query:String(query||'').slice(0,200),facets:JSON.stringify(facets),limit:'20',offset:String(Math.max(0,Math.min(10000,Number(offset)||0))),index:['relevance','downloads','updated','newest','follows'].includes(sort)?sort:'relevance'});const r=await packApi('/search?'+p);return {hits:r.hits,total:r.total_hits};});
 mrHandler('modpacks:versions',async(id)=>{const project=await packApi('/project/'+idParam(id));if(project.project_type!=='modpack')throw Error('Not a modpack');const list=await packApi('/project/'+idParam(id)+'/version');return {versions:list.filter(v=>v.files?.some(f=>/\.mrpack$/i.test(f.filename))).map(v=>({id:v.id,name:v.name,number:v.version_number,loaders:v.loaders,gameVersions:v.game_versions,type:v.version_type}))};});
 async function importMrpack(buffer,source=null,icon=null){const id=crypto.randomUUID(),dest=instanceDir(id);let added=false;try{const meta=mrpack.parseManifest(mrpack.readZip(buffer));if(meta.loader==='neoforge')await neoForge.getLoaderVersion(meta.version,meta.loaderVersion);const available=await versions();if(!available.some(v=>v.id===meta.version))throw Error('Unsupported Minecraft release: '+meta.version);await fs.promises.mkdir(dest,{recursive:true});packProgress('installing');const data=await mrpack.unpack(buffer,dest,UA,(done,total,file)=>packProgress('installing',done,total,file));const item={id,name:String(data.manifest.name).trim().slice(0,80)||'Imported modpack',version:data.version,loader:data.loader,loaderVersion:data.loaderVersion,icon:validIcon(icon),seconds:0,lastPlayed:0,pinned:false,modrinth:source,mrpackVersion:String(data.manifest.versionId||'1.0.0').slice(0,80),mrpackFiles:data.refs};packs.push(item);added=true;persist();send('packs:changed',{id});return {pack:item};}catch(e){if(added)packs=packs.filter(p=>p.id!==id);await fs.promises.rm(dest,{recursive:true,force:true}).catch(()=>{});throw e;}}
@@ -2007,6 +1931,8 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
 
+    title: 'WaxLauncher',
+    icon: path.join(__dirname, 'assets', 'icon.ico'),
     backgroundColor: '#16181c',
 
     show: false,
@@ -2034,8 +1960,7 @@ function createWindow() {
     }
   );
 
-  mainWindow.loadFile('index.html');
-  mainWindow.webContents.openDevTools({ mode: 'detach' });
+  mainWindow.loadFile(path.join(__dirname, 'index.html'));
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
@@ -2045,6 +1970,60 @@ function createWindow() {
     mainWindow = null;
   });
 }
+
+
+// WaxCore is a managed extra mod; never write into a player's mods directory.
+function waxCoreJarPath(){return path.join(app.isPackaged?process.resourcesPath:__dirname,'assets','waxcore','waxcore-fabric-1.21.11-1.0.0.jar');}
+function fabricModId(file){
+ let fd;try{fd=fs.openSync(file,'r');const size=fs.fstatSync(fd).size;
+ const get=mrpack.readZip({fd,length:size}).get('fabric.mod.json');if(!get)return null;
+ return JSON.parse(get().toString('utf8')).id;
+ }catch{return null;}finally{if(fd!==undefined)fs.closeSync(fd);}
+}
+async function waxCoreJars(id, custom){
+ const jar=waxCoreJarPath();if(!fs.existsSync(jar))throw Error('WaxCore JAR missing');
+ const match=/^fabric-loader-(\d+)\.(\d+)\.(\d+)-1\.21\.11$/.exec(custom||'');
+ if(!match||Number(match[1])*1000000+Number(match[2])*1000+Number(match[3])<18004)throw Error('WaxCore requires Fabric Loader 0.18.4 or newer');
+ const directory=dirFor(id,'mod');
+ const active=fs.readdirSync(directory,{withFileTypes:true}).filter(e=>e.isFile()&&/\.jar$/i.test(e.name));
+ const ids=new Set(active.map(e=>fabricModId(path.join(directory,e.name))));
+ if(ids.has('waxcore'))throw Error('Remove the manually installed WaxCore JAR to use the built-in version');
+ if(ids.has('fabric-api')||ids.has('fabric-resource-loader-v1'))return [jar];
+ const cache=path.join(userData,'waxcore','fabric-api-0.141.1+1.21.11.jar');
+ const hashPath=cache+'.sha512';
+ if(fs.existsSync(cache)&&fs.existsSync(hashPath)){
+   const hash=fs.readFileSync(hashPath,'utf8').trim();
+   if(/^[a-f0-9]{128}$/.test(hash)&&hashFile(cache)===hash&&fabricModId(cache)==='fabric-api')return [jar,cache];
+ }
+ gameProgress(id,{percent:0,type:'WaxCore / Fabric API'});
+ const res=await fetch(API+'/version/DdVHbeR1',{headers:{'User-Agent':UA},signal:AbortSignal.timeout(20000)});
+ if(!res.ok)throw Error('Fabric API metadata HTTP '+res.status);
+ const v=await res.json();
+ if(v.project_id!=='P7dR8mSH'||v.version_number!=='0.141.1+1.21.11'||!v.game_versions?.includes('1.21.11')||!v.loaders?.includes('fabric'))throw Error('Unexpected Fabric API version');
+ const f=pickFile(v);if(!/^[a-f0-9]{128}$/i.test(f.hashes?.sha512||'')||!Number.isSafeInteger(f.size)||f.size<=0||f.size>32*1024*1024)throw Error('Invalid Fabric API metadata');
+ const b=await mrpack.fetchFile(f.url,f.size,UA);
+ if(b.length!==f.size||mrpack.digest(b,'sha512')!==f.hashes.sha512.toLowerCase())throw Error('Fabric API hash mismatch');
+ fs.mkdirSync(path.dirname(cache),{recursive:true});fs.writeFileSync(cache+'.tmp',b);fs.renameSync(cache+'.tmp',cache);fs.writeFileSync(hashPath,f.hashes.sha512.toLowerCase());
+ if(fabricModId(cache)!=='fabric-api')throw Error('Invalid Fabric API JAR');
+ return [jar,cache];
+}
+
+// WaxCore preferences and public release history.
+const waxCoreSettingsFile=path.join(userData,'waxcore-settings.json');
+let releaseCache=null, releaseCacheTime=0, releaseRequest=null;
+function waxSender(event){return event.sender===mainWindow?.webContents;}
+ipcMain.handle('waxcore:get',event=>waxSender(event)?{ok:true,enabled:readJson(waxCoreSettingsFile,{}).enabled!==false,available:fs.existsSync(waxCoreJarPath())}:{ok:false});
+ipcMain.handle('waxcore:set',(event,enabled)=>{if(!waxSender(event)||typeof enabled!=='boolean')return {ok:false};try{writeJson(waxCoreSettingsFile,{enabled});return {ok:true,enabled,available:fs.existsSync(waxCoreJarPath())};}catch(e){return {ok:false,error:errorMessage(e)};}});
+ipcMain.handle('news:list',async(event,force)=>{
+ if(!waxSender(event))return {ok:false};
+ if(releaseCache&&Date.now()-releaseCacheTime<(force?30000:300000))return {ok:true,releases:releaseCache};
+ if(!releaseRequest)releaseRequest=(async()=>{try{
+ const res=await fetch('https://api.github.com/repos/Waxdy16/launcher-releases/releases?per_page=20',{headers:{'User-Agent':UA,'Accept':'application/vnd.github+json'},signal:AbortSignal.timeout(12000)});
+ if(!res.ok)throw Error('GitHub HTTP '+res.status);const data=await res.json();if(!Array.isArray(data))throw Error('Invalid release response');
+ releaseCache=data.filter(x=>!x.draft&&!x.prerelease&&/^v?\d+\.\d+\.\d+$/.test(x.tag_name)).map(x=>({version:x.tag_name.replace(/^v/,''),title:String(x.name||x.tag_name).slice(0,180),body:String(x.body||'').slice(0,16000)})).sort((a,b)=>{const x=a.version.split('.').map(Number),y=b.version.split('.').map(Number);return y[0]-x[0]||y[1]-x[1]||y[2]-x[2];});releaseCacheTime=Date.now();return {ok:true,releases:releaseCache};
+ }catch(e){console.warn('News:',errorMessage(e));return {ok:false,error:errorMessage(e)};}finally{releaseRequest=null;}})();
+ return releaseRequest;
+});
 
 app.whenReady().then(() => {
   migrateOriginalInstance();
@@ -2056,6 +2035,7 @@ app.whenReady().then(() => {
   });
 
   createWindow();
+  require('./updater.js')({ app, ipcMain, send, getWindow: () => mainWindow, busy: () => anyGames() || deletingPack || contentBusy > 0, lock: value => { deletingPack = value; } });
 
   app.on('activate', () => {
     if (!BrowserWindow.getAllWindows().length) {
